@@ -34,7 +34,7 @@ fn configure_app(app: &mut App) -> Result<(), EdgeError> {
         } else {
             DEFAULT_INBOUND_READ_BUDGET
         };
-        // Completion/grant match e9ffaa8f's private default policy. Upstream has
+        // Completion/grant match v1.0.0's private default policy. Upstream has
         // no public delegate/getter; recheck these values when reviewing a repin.
         AdmissionDecision::Admit {
             completion: ResponseEgressCompletion::empty(),

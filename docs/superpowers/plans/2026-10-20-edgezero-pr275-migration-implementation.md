@@ -14,9 +14,9 @@
 
 The user approved execution on 2026-10-21 ("can we start?"). Both scope questions are resolved: the related project does not depend on Mocktioneer, and no batch fan-out is needed. Task 0 incorporates the remaining design corrections before the API cut. Implementation and required local verification are complete. The user requested commit/push and issue/PR publication on 2026-10-21. Existing tracking issue [#130](https://github.com/stackpop/mocktioneer/issues/130) and draft PR [#131](https://github.com/stackpop/mocktioneer/pull/131) are reused; upstream merge/release remains a separate gate.
 
-The 2026-10-23 second review adds a JWKS destination-admission decision that
-remains open. The previous implementation checkpoints are complete; merge
-qualification additionally requires resolving this new security policy.
+The 2026-10-23 second review adds a JWKS destination-admission decision. The
+user resolved it on 2026-12-10 (R18): keep the current behavior, allowing any
+syntactically valid publisher host with deployment DNS/IP egress controls.
 
 Design: [2026-10-18-edgezero-pr275-migration-design.md](../specs/2026-10-18-edgezero-pr275-migration-design.md), working revision R14. Baseline application revision: `e6c298216fccd5c04e3c8e5fff6e4b602cb30d11` (PR #118). Worktree: `.claude/worktrees/edgezero-pr275`, branch `feat/edgezero-pr275-migration`.
 
@@ -1169,3 +1169,22 @@ qualification at6f38c6e remain historical; they were not rerun or relabeled
 in this documentation/test-only revision. Dependency and runtime sources are
 unchanged. REVIEWER acceptance, destination admission and the shipping repin
 remain merge gates; the reported upstream4cbabfee head is not adopted blindly.
+
+## R18: `v1.0.0` release pin and destination decision (2026-12-10)
+
+EdgeZero #275 merged on 2026-12-08 (`e0bf8402`). The user asked to update to the
+`v1.0.0` release and chose to keep the current JWKS destination behavior (any
+syntactically valid publisher host; deployment DNS/IP egress controls). See the
+spec's R18 for the pin and lock rationale.
+
+1. Move all six EdgeZero dependencies to `tag = "v1.0.0"`. Update the lock with
+   targeted `cargo update -p` for the forced exact pins only (fastly family
+   0.13.3, `url` 2.5.9), then pin `wasip2` to upstream's tested 2.0.1.
+2. Point the `lib.rs` admission comment and the two `cargo install` commands at
+   `v1.0.0`. JWKS key-fetch behavior and the trusted-server page stay unchanged.
+3. Audit the `e9ffaa8f..v1.0.0` crate delta for facts this repository hard-codes
+   (error envelopes, head limits, admission defaults, outbound defaults,
+   capability and logging docs).
+4. Run the full required suite at the committed source, the three actual target
+   contract suites, and a live Axum wire comparison of `3c08680` against the
+   repinned commit. Cloudflare's Chrome contract comes from CI after push.

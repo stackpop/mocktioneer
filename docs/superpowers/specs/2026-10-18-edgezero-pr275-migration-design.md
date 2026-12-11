@@ -4,9 +4,11 @@
 - **Branch:** `feat/edgezero-pr275-migration`, cut from PR #118
   (`worktree-deps-rust-1.98-align-ez366`, head `e6c2982`)
 - **Upstream:** [IABTechLab/edgezero#275](https://github.com/IABTechLab/edgezero/pull/275),
-  "implement portable outbound HTTP and request lifecycle contracts". **Open,
-  ready for review, unmerged.**
-  - Current implementation pin: `e9ffaa8f8057144155ffe164280994445fa0f6d8`,
+  "implement portable outbound HTTP and request lifecycle contracts". **Merged
+  2026-12-08 as `e0bf8402`.**
+  - Current implementation pin: release tag `v1.0.0` (`cfcbfd2f`), see R18.
+    `e0bf8402` changes no crate source beyond `v1.0.0`.
+  - Previous pin: `e9ffaa8f8057144155ffe164280994445fa0f6d8`,
     the PR head observed on 2026-11-14. R16 audits the managed Fastly logging cut;
     R14 used `737f8452` for the earlier Cloudflare/Spin logging cut.
     The original R1–R9 audit used `f6c708ccb5be19ba9fa92575db3c08c0f17e0d72`;
@@ -19,7 +21,7 @@
     decision with the explicitly requested latest-head adoption (§11).
   - It contains release `v0.0.10` and the IABTechLab transfer (#419). Nothing on
     edgezero `main` is missing from it.
-- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. Upstream merge/release and JWKS destination admission remain gated. Execution is tracked in
+- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). Execution is tracked in
   the [implementation plan](../plans/2026-10-20-edgezero-pr275-migration-implementation.md).
 - **Revision history:**
   - **R1:** initial draft.
@@ -1456,3 +1458,40 @@ or key retains the manifest level; invalid/oversized values select Info; other
 provider failures remain explicit. Public logging docs describe that behavior.
 Private default completion/grant values were rechecked and remain empty.
 R14 executed evidence is historical; R15/R16 are requalified together below.
+
+### R18: `v1.0.0` release pin and JWKS destination decision (2026-12-10)
+
+EdgeZero #275 merged on 2026-12-08 as `e0bf8402`. The user asked to use the
+`v1.0.0` release (`cfcbfd2f`, "Identity integration branch (#495)"). `v1.0.0`
+is an ancestor of `e0bf8402`, and `git diff v1.0.0 e0bf8402 -- crates` is empty,
+so the tag is the shipped #275 for every crate Mocktioneer builds against. All
+six dependencies move from `rev = "e9ffaa8f…"` to `tag = "v1.0.0"`; the lockfile
+has ten EdgeZero source identities, all at the tag. `edgezero-adapter-axum` now
+also pulls `edgezero-store-aws` and `edgezero-store-celld`.
+
+The lock update is targeted. Upstream's exact pins force `fastly`,
+`fastly-macros`, `fastly-shared`, `fastly-sys` and `log-fastly` 0.13.1 → 0.13.3
+and `url` 2.5.8 → 2.5.9 (with `form_urlencoded` 1.2.3). `fastly-sys` 0.13.3
+requires `wasip2` 2.x; it is pinned to upstream's tested 2.0.1, which brings
+`wit-bindgen` 0.62.0/0.63.0 as in upstream's `v1.0.0` lock. No other package
+moves. The workspace compiles without Mocktioneer source changes; the private
+default completion/grant values are unchanged at `v1.0.0` (`ingress.rs:825-831`)
+and the lib.rs comment names the tag. Install commands use `--tag v1.0.0`.
+
+The release is **not** behavior-neutral. Managed Axum changes its default JSON
+cap (8 MiB → 2 MiB), its framework error text and its `ForwardedHost` source;
+422 validator messages change on every adapter; and Fastly SDK 0.13.3 needs
+Viceroy 0.22.0 (`unknown import: fastly_compute_runtime::has_domain_inspector`
+under 0.21.0). The user chose on 2026-12-10 to align Mocktioneer with these
+upstream changes rather than override them; that alignment is recorded
+separately.
+
+**JWKS destination policy (user decision, 2026-12-10, current policy):** allow
+any syntactically valid publisher host, with deployment DNS/IP egress controls
+as the destination boundary. The code is unchanged: `ValidatedJwksHost` rejects
+IP literals, localhost, dotless names and userinfo/path/query/fragment syntax,
+and the existing `validate_jwks_host_*` tests cover that boundary. No hostname
+allowlist applies to the key fetch (`MOCKTIONEER_TS_DOMAINS` applies only to
+`/sync/start`). Key-fetch behavior and the trusted-server page are unchanged;
+that page already requires DNS/IP egress controls for public deployments. An operator-controlled allowlist remains possible future work and
+is not required for this migration.
