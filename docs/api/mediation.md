@@ -9,7 +9,9 @@ POST /adserver/mediate
 Content-Type: application/json
 ```
 
-Requests are capped at **8 MiB** with a **10-second body-read budget**. See
+Requests are capped at **8 MiB** on Fastly, Cloudflare and Spin and at **2 MiB** on
+Axum and the Docker image, with a **10-second body-read budget**. On Axum,
+`EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES` raises the cap. See
 [request limits and deadlines](./#request-limits-and-deadlines).
 
 ## Request Format
@@ -223,7 +225,8 @@ curl -X POST http://127.0.0.1:8787/adserver/mediate \
 
 ### Oversized Body (413)
 
-A body over 8 MiB returns this response without `Retry-After`:
+A body over 8 MiB on Fastly, Cloudflare and Spin, or over 2 MiB on Axum and the
+Docker image, returns this response without `Retry-After`:
 
 ```json
 {

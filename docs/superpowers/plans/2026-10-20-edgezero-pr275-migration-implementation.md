@@ -1188,3 +1188,20 @@ spec's R18 for the pin and lock rationale.
 4. Run the full required suite at the committed source, the three actual target
    contract suites, and a live Axum wire comparison of `3c08680` against the
    repinned commit. Cloudflare's Chrome contract comes from CI after push.
+
+## R19: `v1.0.0` behavior alignment (2026-12-11)
+
+The user approved aligning with `v1.0.0` (spec R19), keeping the Axum 2 MiB
+mediation default and ignore-by-default forwarded headers.
+
+1. Bump `.tool-versions` Viceroy to 0.22.0 and every version mention.
+2. Docs: per-adapter error text (Axum fixed text; 422 field/rule format
+   everywhere), mediation 8 MiB edge / 2 MiB Axum with the override, and an Axum
+   section for trusted proxies, the JSON limit and request records.
+3. Wire contract: exact case-scoped exceptions for the 24 category-only errors,
+   narrowed parameter-order baselines, the mediation body-cap boundary
+   (2 MiB + 1 and 8 MiB), and an `X-Forwarded-Host` sync case; unit tests plus
+   mutation checks.
+4. Verify: the full suite at the final commit, a live `main` → candidate wire
+   comparison (seeded, unseeded, baseline repeat), and CI for Fastly on 0.22.0
+   and Cloudflare in Chrome.

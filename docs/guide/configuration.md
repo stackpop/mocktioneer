@@ -93,7 +93,9 @@ adapters = ["axum", "cloudflare", "fastly", "spin"]
 All routes also have OPTIONS handlers for CORS preflight. Only the three POST
 routes carry `class = "bid"`; their body-read budget is 10 seconds from ingress
 start. Other routes keep the 30-second default. Auction and APS use a 1 MiB
-body cap; mediation retains the 8 MiB default. See the
+body cap. Mediation keeps the adapter default of 8 MiB on Fastly, Cloudflare and
+Spin and 2 MiB on Axum and Docker; `EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES`
+raises the Axum cap. See the
 [API limits and error rules](/api/#request-limits-and-deadlines).
 
 ### Introspection Routes

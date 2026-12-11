@@ -21,7 +21,7 @@
     decision with the explicitly requested latest-head adoption (§11).
   - It contains release `v0.0.10` and the IABTechLab transfer (#419). Nothing on
     edgezero `main` is missing from it.
-- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). Execution is tracked in
+- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). R19 aligns docs and the wire corpus with the measured `v1.0.0` behavior. Execution is tracked in
   the [implementation plan](../plans/2026-10-20-edgezero-pr275-migration-implementation.md).
 - **Revision history:**
   - **R1:** initial draft.
@@ -1483,8 +1483,7 @@ cap (8 MiB → 2 MiB), its framework error text and its `ForwardedHost` source;
 422 validator messages change on every adapter; and Fastly SDK 0.13.3 needs
 Viceroy 0.22.0 (`unknown import: fastly_compute_runtime::has_domain_inspector`
 under 0.21.0). The user chose on 2026-12-10 to align Mocktioneer with these
-upstream changes rather than override them; that alignment is recorded
-separately.
+upstream changes rather than override them; R19 records that alignment.
 
 **JWKS destination policy (user decision, 2026-12-10, current policy):** allow
 any syntactically valid publisher host, with deployment DNS/IP egress controls
@@ -1495,3 +1494,45 @@ allowlist applies to the key fetch (`MOCKTIONEER_TS_DOMAINS` applies only to
 `/sync/start`). Key-fetch behavior and the trusted-server page are unchanged;
 that page already requires DNS/IP egress controls for public deployments. An operator-controlled allowlist remains possible future work and
 is not required for this migration.
+
+### R19: `v1.0.0` behavior alignment (2026-12-11)
+
+Measured on 2026-12-11 with live Axum captures of `main` (`ffc985f`), the
+pre-repin PR head (`3c08680`) and the `v1.0.0` pin. `main` → `3c08680` passes all
+87 corpus cases. `main` → `v1.0.0` changes exactly 25 seeded cases; the two
+unseeded cases and the other 60 seeded cases are byte-identical after the
+existing exceptions.
+
+- **Axum framework error text.** Managed Axum dispatches with
+  `FrameworkErrorDetail::CategoryOnly`. Framework errors keep status, kind,
+  CORS and `Allow`, but the message becomes fixed text: `invalid JSON payload`,
+  `invalid query string`, `validation failed`, `route not found`,
+  `method not allowed` (24 cases). The Axum request log also records only
+  `validation failed`.
+- **422 text on every adapter.** Fastly, Cloudflare and Spin keep
+  `FrameworkErrorDetail::Default`; their 400/404/405 text is unchanged, and 422
+  becomes ``<field path>: failed `<rule>` validation`` without the rejected
+  value. Mocktioneer's custom validator message ("imp requires at least one
+  creative object") no longer reaches clients on any adapter; edge adapters
+  report ``imp[0].media: failed `missing_media` validation``.
+- **Axum mediation cap.** The default `JsonBodyLimit` is 2 MiB on Axum, so
+  `/adserver/mediate` accepts exactly 2 MiB and returns 413 above it. Fastly,
+  Cloudflare and Spin keep 8 MiB. Auction and APS stay at 1 MiB everywhere.
+- **Axum forwarded host.** `X-Forwarded-Host` and `Forwarded` are ignored
+  without trusted-proxy settings. Behind a proxy this changes the root page,
+  creative URLs, the `/sync/start` return URL and the host-derived `mtkid`.
+  `EDGEZERO__ADAPTER__TRUSTED_PROXY_CIDRS=127.0.0.1/32` with
+  `EDGEZERO__ADAPTER__FORWARDING_HEADER_FAMILY=x-forwarded` restored the old
+  output byte for byte.
+- **Fastly runtime.** Viceroy 0.22.0 is required (0.21.0 fails at import).
+  The Fastly contract suite passed 5/5 locally on Viceroy 0.23.0; CI runs the
+  pinned 0.22.0.
+
+**User decisions (2026-12-11):** keep the 2 MiB Axum/Docker mediation default
+and document `EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES`; keep forwarded headers
+ignored by default and document the two trusted-proxy settings instead of
+trusting a range in the Dockerfile. No Rust source changes. The wire corpus
+gains exact, case-scoped exceptions for the category-only text, the narrowed
+parameter-order baselines, the Axum mediation boundary (2 MiB + 1 and 8 MiB
+become 413) and an `X-Forwarded-Host` sync case. Docs, `.tool-versions` and
+`CLAUDE.md` follow.

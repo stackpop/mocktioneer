@@ -47,11 +47,90 @@ const BODY_CAP_CASES = new Set([
   "auction-over-1mib",
   "aps-over-1mib",
   "mediation-over-8mib",
+  "mediation-exact-8mib",
+  "mediation-over-2mib",
+]);
+const PARAMETER_ORDER_CASES = {
+  BASELINE_APS_PARAMETER_ORDER: ["aps-validation", "slots"],
+  BASELINE_MEDIATION_PARAMETER_ORDER: ["mediation-validation", "imp"],
+};
+const parameter_orders = (field) => [
+  `${field}: Validation error: length [{"value": Array [], "min": Number(1)}]`,
+  `${field}: Validation error: length [{"min": Number(1), "value": Array []}]`,
+];
+// F15: [status, kind, v1.0.0 message, old message derived from the case].
+const CATEGORY_ONLY = {
+  query: [400, "bad_request", "invalid query string"],
+  json: [400, "bad_request", "invalid JSON payload"],
+  validation: [422, "validation", "validation failed"],
+  route: [
+    404,
+    "not_found",
+    "route not found",
+    (case_) => `no route matched path: ${case_.path}`,
+  ],
+  method: [
+    405,
+    "method_not_allowed",
+    "method not allowed",
+    (case_) => `method ${case_.method} not allowed; allowed: ${case_.allow}`,
+  ],
+};
+const missing_field = (field) =>
+  `invalid query string: missing field \`${field}\``;
+const json_eof = (column) =>
+  `invalid JSON payload: EOF while parsing a value at line 1 column ${column}`;
+// Case ID -> [category, ...exact old messages when the category derives none].
+const F15_CASES = new Map([
+  ["pixel-missing", ["query", missing_field("pid")]],
+  ["sync-start-missing", ["query", missing_field("ts_domain")]],
+  ["aps-malformed", ["json", json_eof(9)]],
+  ["auction-malformed", ["json", json_eof(6)]],
+  ["mediation-malformed", ["json", json_eof(6)]],
+  [
+    "auction-validation",
+    [
+      "validation",
+      "imp[0].media: imp requires at least one creative object (banner/video/audio/native)",
+    ],
+  ],
+  ["aps-validation", ["validation", ...parameter_orders("slots")]],
+  ["mediation-validation", ["validation", ...parameter_orders("imp")]],
+  ["unknown-path", ["route"]],
+  ["fallback-large-404", ["route"]],
+  ...[
+    "method-not-allowed-root",
+    "method-not-allowed-sizes",
+    "method-not-allowed-image",
+    "method-not-allowed-creative",
+    "method-not-allowed-click",
+    "method-not-allowed-pixel",
+    "method-not-allowed-aps-win",
+    "method-not-allowed-aps-bid",
+    "method-not-allowed-auction",
+    "method-not-allowed-mediation",
+    "method-not-allowed-sync-start",
+    "method-not-allowed-sync-done",
+    "method-not-allowed-resolve",
+    "fallback-large-405",
+  ].map((id) => [id, ["method"]]),
 ]);
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const MAX_JSON_DEPTH = 1000;
 const equal = isDeepStrictEqual;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+// F16: the baseline derives the sync return URL and generated mtkid from X-Forwarded-Host.
+const PROXY_UID = digest("mtkid:proxy.example.test").slice(0, 32);
+const PROXY_FIELDS = new Map([
+  [
+    "location",
+    `https://ts.publisher.com/sync?partner=mocktioneer&uid=${PROXY_UID}&return=https%3A%2F%2Fproxy.example.test%2Fsync%2Fdone`,
+  ],
+  [
+    "set-cookie",
+    `mtkid=${PROXY_UID}; Path=/; Max-Age=31536000; SameSite=None; Secure; HttpOnly`,
+  ],
+]);
 const json_file = (path) => JSON.parse(UTF8.decode(readFileSync(path)));
 const json_write = (path, value) =>
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
@@ -323,6 +402,18 @@ export function error_body(status, kind, message) {
   return Buffer.from(JSON.stringify({ error: { kind, message, status } }));
 }
 
+// Returns [status, exact old bodies, exact category-only body] for an F15 case.
+function category_only_bodies(case_) {
+  const [category, ...literals] = F15_CASES.get(case_.id);
+  const [status, kind, message, derive] = CATEGORY_ONLY[category];
+  const old = derive ? [derive(case_)] : literals;
+  return [
+    status,
+    old.map((text) => error_body(status, kind, text)),
+    error_body(status, kind, message),
+  ];
+}
+
 function remove_field(lines, name, expected = null) {
   const found = lines.slice(1).filter((line) => header_name(line) === name);
   if (expected !== null)
@@ -419,7 +510,7 @@ export function compare_response(
   const body_cap = BODY_CAP_CASES.has(case_.id) && transition === "body-cap";
   const f14 = allowed.includes("F14");
   if (f14) {
-    require(body_cap, "F14 used outside its three named body-cap cases");
+    require(body_cap, "F14 used outside its named body-cap cases");
     require([
       [200, 200],
       [400, 400],
@@ -478,31 +569,24 @@ export function compare_response(
     }
   }
   const baseline_exception = case_.baseline_exception;
-  if (
-    [
-      "BASELINE_APS_PARAMETER_ORDER",
-      "BASELINE_MEDIATION_PARAMETER_ORDER",
-    ].includes(baseline_exception)
-  ) {
-    const [id, field] =
-      baseline_exception === "BASELINE_APS_PARAMETER_ORDER"
-        ? ["aps-validation", "slots"]
-        : ["mediation-validation", "imp"];
+  if (Object.hasOwn(PARAMETER_ORDER_CASES, baseline_exception)) {
+    const [id, field] = PARAMETER_ORDER_CASES[baseline_exception];
     require(case_.id === id &&
       before.status === 422 &&
       after.status ===
         422, "parameter-order exception used outside its single case");
-    const bodies = [
-      `${field}: Validation error: length [{"value": Array [], "min": Number(1)}]`,
-      `${field}: Validation error: length [{"min": Number(1), "value": Array []}]`,
-    ].map((message) => error_body(422, "validation", message));
-    require(bodies.some((body) => body.equals(before.body)) &&
-      bodies.some((body) =>
-        body.equals(after.body),
-      ), "unlisted baseline validation error");
+    const orders = parameter_orders(field).map((message) =>
+      error_body(422, "validation", message),
+    );
+    // A differing baseline is one ordering; the other side repeats either ordering or is left to F15.
     if (!before.body.equals(after.body)) {
-      left = new Response(left.head, right.body);
-      changes.push(`${baseline_exception}: error.message`);
+      require(orders.some((body) =>
+        body.equals(before.body),
+      ), "unlisted baseline validation error");
+      if (orders.some((body) => body.equals(after.body))) {
+        left = new Response(left.head, right.body);
+        changes.push(`${baseline_exception}: error.message`);
+      }
     }
   }
   if (["body-boundary", "fallback"].includes(transition)) {
@@ -609,6 +693,53 @@ export function compare_response(
     a = normalize_length(a, before.body);
     b = normalize_length(b, after.body);
     changes.push("F2: error.message/Content-Length");
+  }
+  if (allowed.includes("F15")) {
+    require(F15_CASES.has(
+      case_.id,
+    ), "F15 used outside its named category-only error cases");
+    if (!left.body.equals(right.body)) {
+      const [status, old, next] = category_only_bodies(case_);
+      require(before.status === status &&
+        after.status === status &&
+        old.some((body) => body.equals(left.body)) &&
+        right.body.equals(next), "unlisted category-only error change");
+      left = new Response(left.head, next);
+      a = normalize_length(a, before.body);
+      b = normalize_length(b, after.body);
+      changes.push("F15: error.message/Content-Length");
+    }
+  }
+  if (allowed.includes("F16")) {
+    require(case_.id === "sync-start-forwarded-host" &&
+      case_.reference ===
+        "sync-start-allowed", "F16 used outside sync-start-forwarded-host");
+    const location = (lines) =>
+      lines.filter((line) => header_name(line) === "location");
+    if (!equal(location(a), location(b))) {
+      require(reference_before !== null &&
+        reference_after !==
+          null, "F16 requires both sync-start-allowed reference captures");
+      compare_response({ mask: case_.mask }, reference_after, after);
+      const [plain] = mask_response(case_, reference_before);
+      for (const name of PROXY_FIELDS.keys())
+        require(plain.lines.filter((line) => header_name(line) === name)
+          .length === 1, `F16 reference requires one ${name} field`);
+      const proxied = plain.lines.map((line) =>
+        PROXY_FIELDS.has(header_name(line))
+          ? Buffer.concat([
+              line.subarray(0, line.indexOf(58)),
+              Buffer.from(": " + PROXY_FIELDS.get(header_name(line))),
+            ])
+          : line,
+      );
+      require(equal(proxied, a) &&
+        left.body.equals(plain.body), "unlisted forwarded-host baseline");
+      a = plain.lines;
+      changes.push(
+        "F16: X-Forwarded-Host ignored (proxy baseline and candidate reference verified)",
+      );
+    }
   }
   if (transition === "body-cap" && before.status !== after.status) {
     let number = allowed.includes("C3") ? "C3" : "F7";
@@ -849,6 +980,14 @@ function compare(args) {
       // Baseline repeats preserve historical behavior; candidates must enforce it.
       if (!args["baseline-repeat"] && case_.differences?.includes("C8"))
         require_cors(after_response.lines);
+      if (
+        !args["baseline-repeat"] &&
+        case_.baseline_exception &&
+        case_.differences?.includes("F15")
+      )
+        require(after_response.body.equals(
+          category_only_bodies(case_)[2],
+        ), `${case_.baseline_exception} candidate requires the F15 validation failed payload`);
       if (BODY_CAP_CASES.has(case_.id) && case_.transition === "body-cap") {
         const f14 = case_.differences?.includes("F14");
         const expected = f14 ? 413 : CORS_ERROR_STATUSES[case_.id];

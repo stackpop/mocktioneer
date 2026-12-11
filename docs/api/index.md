@@ -115,6 +115,13 @@ return empty error responses, as described on their endpoint pages:
 }
 ```
 
+When a request validator fails, the 422 `message` names the first failing field
+path and rule, such as ``imp[0].media: failed `missing_media` validation``. It
+never echoes the rejected value, and custom validator messages do not reach
+clients. Axum and the Docker image keep `status` and `kind` but return fixed text
+for framework errors; see
+[Axum runtime defaults](../guide/adapters/axum#runtime-defaults).
+
 ### HTTP Status Codes
 
 | Code | Meaning                                                                  |
@@ -138,7 +145,10 @@ return empty error responses, as described on their endpoint pages:
 ### Request Limits and Deadlines
 
 `POST /openrtb2/auction` and `POST /e/dtb/bid` accept at most **1 MiB** of JSON.
-`POST /adserver/mediate` keeps the framework default of **8 MiB**. Overflow returns
+`POST /adserver/mediate` keeps the adapter's default JSON limit, which is **8 MiB**
+on Fastly, Cloudflare and Spin and **2 MiB** on Axum and the Docker image. Raise the Axum
+limit with `EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES`; see
+[Axum runtime defaults](../guide/adapters/axum#runtime-defaults). Overflow returns
 413 with `error.kind: "payload_too_large"` and `error.message: "request body too large"`,
 without `Retry-After`.
 Malformed JSON is 400; successfully parsed input that fails a validator is 422.

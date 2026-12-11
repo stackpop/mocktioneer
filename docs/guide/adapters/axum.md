@@ -130,6 +130,84 @@ docker run -p 8787:8787 \
 After updating that mounted blob with `config push`, restart the container to
 load the new snapshot. This startup-snapshot behavior is unchanged.
 
+## Runtime Defaults
+
+These defaults apply to `cargo run` and to the Docker image. The server reads
+each `EDGEZERO__*` variable from its environment at startup.
+
+### Behind a Proxy
+
+Axum ignores `X-Forwarded-Host` and `Forwarded` unless trusted proxies are
+configured. The root page, the OpenRTB, APS and mediation creative URLs, the
+`/sync/start` return URL and the host-derived `mtkid` then use the `Host` header.
+Behind a proxy that rewrites `Host`, those values carry the host the proxy sends,
+not the public one.
+
+Set both variables to honor forwarded headers:
+
+- `EDGEZERO__ADAPTER__TRUSTED_PROXY_CIDRS` takes a comma-separated list of
+  literal IPs or CIDRs. Use the proxy's address as the server sees it.
+- `EDGEZERO__ADAPTER__FORWARDING_HEADER_FAMILY` is `forwarded` or `x-forwarded`.
+
+With a proxy on the same machine, this restores `X-Forwarded-Host` handling:
+
+```bash
+EDGEZERO__ADAPTER__TRUSTED_PROXY_CIDRS=127.0.0.1/32 \
+EDGEZERO__ADAPTER__FORWARDING_HEADER_FAMILY=x-forwarded \
+  cargo run -p mocktioneer-adapter-axum
+```
+
+In Docker, trust the proxy's address as the container sees it. Replace
+`192.0.2.10` with that address:
+
+```bash
+docker run -p 8787:8787 \
+  -e EDGEZERO__ADAPTER__TRUSTED_PROXY_CIDRS=192.0.2.10/32 \
+  -e EDGEZERO__ADAPTER__FORWARDING_HEADER_FAMILY=x-forwarded \
+  mocktioneer:latest
+```
+
+::: warning Trust only your proxy
+Any client inside a trusted range can set the host that Mocktioneer writes into
+creative URLs, sync redirects and `mtkid`. List only your proxy's addresses, not
+a broad range. The Docker image sets no trusted range.
+:::
+
+### Mediation Body Limit
+
+`POST /adserver/mediate` uses Axum's default JSON limit of 2 MiB. A body of
+exactly 2 MiB is accepted; a larger one returns 413 `payload_too_large`. The edge
+adapters allow 8 MiB. To match them, set the limit in decimal bytes:
+
+```bash
+EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES=8388608 cargo run -p mocktioneer-adapter-axum
+```
+
+### Framework Error Text
+
+Axum returns fixed text for framework errors. The `status`, the `kind` and the
+405 `Allow` header match the edge adapters:
+
+| Failure                       | Status | `kind`               | `message`              |
+| ----------------------------- | ------ | -------------------- | ---------------------- |
+| Malformed JSON body           | 400    | `bad_request`        | `invalid JSON payload` |
+| Query deserialization failure | 400    | `bad_request`        | `invalid query string` |
+| Validator failure             | 422    | `validation`         | `validation failed`    |
+| Unknown path                  | 404    | `not_found`          | `route not found`      |
+| Wrong method                  | 405    | `method_not_allowed` | `method not allowed`   |
+
+The request log shows only the category, such as `error=validation failed`, so
+it does not name the failing field. Fastly, Cloudflare and Spin return the field
+and rule, such as ``price: failed `range` validation``. Errors that
+Mocktioneer's handlers raise keep their text on every adapter, such as
+`non-standard image size 301x251`.
+
+### Request Records
+
+Axum logs one INFO record per request. Set
+`EDGEZERO__LOGGING__REQUEST_RECORDS=false` to turn it off. The variable accepts
+only `true` or `false`.
+
 ## Development Workflow
 
 ### Hot Reloading

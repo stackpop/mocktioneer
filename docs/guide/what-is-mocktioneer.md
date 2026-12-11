@@ -62,7 +62,9 @@ Mocktioneer provides:
 
 The creative URLs point back to Mocktioneer's static asset endpoints, which render SVG images showing the ad size and bid price.
 
-Auction and APS bodies are capped at 1 MiB; mediation keeps the 8 MiB default.
+Auction and APS bodies are capped at 1 MiB. Mediation is capped at 8 MiB on
+Fastly, Cloudflare and Spin and at 2 MiB on Axum and Docker.
+`EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES` raises the Axum cap.
 All three POST routes have a 10-second body-read budget. Config reads and some
 platform deadlines are BestEffort; see the [API limits](/api/#request-limits-and-deadlines)
 and [adapter capabilities](./adapters/#capability-support) before relying on them.

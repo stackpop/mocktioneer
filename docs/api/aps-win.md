@@ -77,8 +77,11 @@ async function reportWin(slot, price) {
 
 ## Error Responses
 
-The 422 validation messages below are illustrative. Validator parameter keys
-can appear in a different order between processes.
+The bodies below are what Fastly, Cloudflare and Spin return. A 422 message names
+the failing field and rule and never echoes the rejected value. Axum and the
+Docker image keep the same `status` and `kind` but return fixed text:
+`invalid query string` for the 400 responses and `validation failed` for the
+422 responses.
 
 ### Missing slot (400)
 
@@ -122,7 +125,7 @@ curl "http://127.0.0.1:8787/aps/win?slot=header-banner&price=-1.0"
 {
   "error": {
     "kind": "validation",
-    "message": "price: Validation error: range [{\"value\": Number(-1.0), \"min\": Number(0.0)}]",
+    "message": "price: failed `range` validation",
     "status": 422
   }
 }
@@ -138,7 +141,7 @@ curl "http://127.0.0.1:8787/aps/win?slot=&price=2.50"
 {
   "error": {
     "kind": "validation",
-    "message": "slot: Validation error: length [{\"min\": Number(1), \"value\": String(\"\")}]",
+    "message": "slot: failed `length` validation",
     "status": 422
   }
 }

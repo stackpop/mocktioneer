@@ -30,7 +30,7 @@ tests/playwright/                 # Playwright e2e tests (creative visibility, s
 - **Rust**: 1.98.1 (from `.tool-versions`)
 - **Node.js**: 24.20.0 (for docs site and Playwright tests)
 - **Fastly CLI**: v16.0.0
-- **Viceroy**: 0.21.0
+- **Viceroy**: 0.22.0
 - **Wasmtime**: 48.0.2
 - **Spin CLI**: 4.1+ (install separately; no asdf Spin plugin is configured)
 - **Edition**: 2024
@@ -119,8 +119,11 @@ Use `{id}` brace syntax for path parameters (matchit 0.8+), **not** `:id`.
 
 Use the `validator` crate with `#[derive(Validate)]` on request structs.
 Custom validation functions for complex rules (e.g., size format). Failed
-validation returns 422 Unprocessable Entity with error details. Malformed JSON
-and query deserialization failures return 400 Bad Request.
+validation returns 422 Unprocessable Entity whose message names the field path
+and rule code, e.g. ``price: failed `range` validation``. It never includes the
+rejected value or a custom validator's message; Axum returns the fixed text
+`validation failed`. Malformed JSON and query deserialization failures return
+400 Bad Request.
 
 ### Error Handling
 

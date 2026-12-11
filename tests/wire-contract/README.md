@@ -1,13 +1,13 @@
 # HTTP/1 wire contract
 
 This Node built-in harness implements migration design §8. The committed
-`requests.json` contains 85 seeded cases and two unseeded cases with fixed caller
+`requests.json` contains 87 seeded cases and two unseeded cases with fixed caller
 IDs, literal UTF-8 bodies and ordered request headers. Large requests use the
-documented deterministic generators. Exact 1 MiB auction/APS and 8 MiB mediation
-bodies, a 2 MiB mediation success, and 9 MiB 404/405 fallback requests exercise
-the size boundaries. Padding is JSON whitespace, so response metadata stays small.
-Captures belong outside the repository,
-for example under a fresh `/tmp/mocktioneer-wire/` directory.
+documented deterministic generators. Exact 1 MiB auction/APS bodies, an exact
+2 MiB mediation success, 2 MiB + 1 byte and exact 8 MiB mediation bodies, and
+9 MiB 404/405 fallback requests exercise the size boundaries. Padding is JSON
+whitespace, so response metadata stays small. Captures belong outside the
+repository, for example under a fresh `/tmp/mocktioneer-wire/` directory.
 
 Use the Node version in `.tool-versions` and `curl`. No npm packages are needed. All traffic
 stays at `http://127.0.0.1:8787`; redirects are captured without following them.
@@ -78,8 +78,9 @@ node tests/wire-contract/wire_contract.mjs compare --baseline-repeat \
 ```
 
 Ordinary comparisons treat the after capture as a candidate and require 413 for
-F14 overflow cases, 400 for historical cap cases without F14, and complete CORS
-fields on every C8 error. `--baseline-repeat` permits historical 200/200 and
+F14 overflow cases, 400 for historical cap cases without F14, complete CORS
+fields on every C8 error, and F15's `validation failed` payload on both
+parameter-order cases. `--baseline-repeat` permits historical 200/200 and
 400/400 repetitions, and requires unchanged overflow statuses. Use it for both
 original and immediately preceding baseline self/repeat checks. Candidate
 self/repeat and baseline→candidate comparisons use the ordinary command.
@@ -87,7 +88,7 @@ The flag is an operator assertion: capture manifests do not attest a revision
 or baseline role. Using it on a candidate bypasses candidate-only requirements.
 
 Comparator failures exit nonzero and report the case. Accepted differences print
-their F/C number and changed fields. All F1–F14
+their F/C number and changed fields. All F1–F16
 and C1–C8 contracts are recorded in `accepted_differences`, with each one's exact
 local scope; listing a number does not waive comparisons on unrelated responses.
 
@@ -108,12 +109,37 @@ length-group removal/reinsertion permutation: the last application header group
 moves into the former length slot, then length appends. C6 empty responses first
 insert length before the application fields and undergo that same permutation.
 Names, values and duplicate order stay exact; host-added `Date` remains last.
-No general header sorting is permitted. F14 applies only to the three named
-body-cap cases with an explicit F14 flag: `auction-over-1mib`, `aps-over-1mib`
-and `mediation-over-8mib`. Auction/APS retain their 1 MiB cap and mediation
-retains its 8 MiB cap. Overflow must return the exact 413 `payload_too_large`
-payload with message `request body too large` and no `Retry-After`, including
-in candidate self-comparisons. A 200 baseline is verified against its successful
+No general header sorting is permitted.
+
+F15 covers the category-only Axum framework errors of EdgeZero v1.0.0 on exactly
+24 named cases: missing query fields, malformed JSON, validation failures, the
+routing 404s and the 405s, including both large fallbacks. Each case's exact old
+message, built from its missing field, JSON EOF position, validation detail,
+request path, or method and `allow` list, must become exactly `invalid query
+string`, `invalid JSON payload`, `validation failed`, `route not found` or
+`method not allowed`. It fires only when bodies differ. Status, kind and every
+ordered header stay exact apart from Content-Length; C8, F4 and F10 apply as
+before. Fallbacks still match their small-body reference within each revision.
+
+F16 covers `sync-start-forwarded-host`, which repeats `sync-start-allowed` with
+`X-Forwarded-Host: proxy.example.test`. The baseline honours the header, while
+v1.0.0 Axum ignores it without trusted-proxy configuration. When Location
+differs, the baseline must equal its `sync-start-allowed` reference except for
+the exact proxy Location and proxy-derived mtkid Set-Cookie values. The candidate
+must equal its own `sync-start-allowed` reference byte for byte after Date
+masking.
+
+F14 applies only to the five named body-cap cases with an explicit F14 flag:
+`auction-over-1mib`, `aps-over-1mib`, `mediation-over-8mib`,
+`mediation-exact-8mib` and `mediation-over-2mib`. Auction/APS retain their
+1 MiB cap. Per F7, mediation keeps an 8 MiB cap on the edge adapters, but the
+v1.0.0 Axum default JSON cap is 2 MiB. The exact 8 MiB and 2 MiB + 1 byte
+mediation bodies therefore move from 200 to 413, and
+`mediation-between-1-and-8mib` (exactly 2 MiB) stays a 200 boundary. The two
+newer mediation cap cases carry no C8 flag because F14 already requires the
+complete CORS fields on both sides. Overflow must return the exact 413
+`payload_too_large` payload with message `request body too large` and no
+`Retry-After`, including in candidate self-comparisons. A 200 baseline is verified against its successful
 small-body reference before accepting 200→413. An immediately preceding
 baseline's exact 400 `bad_request` overflow payload may become that exact 413
 payload. Only status, literal body and its length may change; CORS, cookies and
@@ -153,8 +179,8 @@ remain comparable. An identical pair without CORS cannot establish that a
 candidate implements C8; the ordinary CLI rejects that pair, while the explicit
 baseline-repeat mode retains historical compatibility.
 
-The corpus digest changes when C8 or F14 is added. Capture the pre-PR baseline,
-the immediately preceding PR revision, an independent repeat of each baseline,
+The corpus digest changes whenever cases or accepted differences change.
+Capture the pre-PR baseline, the immediately preceding PR revision, an independent repeat of each baseline,
 and the candidate again, using this checkout's `wire_contract.mjs` for every
 capture so each saves the same revised `requests.json`. Require both baseline
 repeat comparisons and each baseline→candidate comparison to pass for both
@@ -163,7 +189,7 @@ are historical evidence. Saved body-cap cases without F14 retain the exact
 historical 200→400 contract, including C8's historical 400 allowlist. Saved cases
 without C8 also retain their original, narrowly scoped CORS removal exception;
 current F14 cap cases require the complete fields on both responses. The CLI
-role checks cover all three named cap cases, including historical corpora.
+role checks cover all named cap cases, including historical corpora.
 Historical non-rejecting repeats require `--baseline-repeat`; ordinary
 historical candidates must reject with 400.
 
@@ -191,10 +217,13 @@ header values, duplicate-header order and narrow accepted differences. Runtime
 deadline/config/cache injection, public signed success, external registration
 and introspection are covered elsewhere or excluded by §8. The APS empty-slots
 and mediation empty-impressions validators have pre-existing `min`/`value`
-map-order nondeterminism. Their separate `BASELINE_APS_PARAMETER_ORDER` and
-`BASELINE_MEDIATION_PARAMETER_ORDER` exceptions each accept exactly two complete
-literal 422 payloads listed in the corpus and preserve every other byte. They
-reject different minimums, values, paths, kinds, text, statuses and headers.
+map-order nondeterminism. Under their separate `BASELINE_APS_PARAMETER_ORDER`
+and `BASELINE_MEDIATION_PARAMETER_ORDER` exceptions, the baseline side may be
+either of two complete literal 422 payloads listed in the corpus. Ordinary
+comparisons require the candidate's exact F15 `validation failed` payload;
+`--baseline-repeat` accepts either ordering on both sides. Every other byte is
+preserved. They reject different minimums, values, paths, kinds, text, statuses
+and headers.
 These are reported separately from migration changes. Auction validation uses
 a parameterless missing-media error. There is no general normalization of
 validation messages.

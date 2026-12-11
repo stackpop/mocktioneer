@@ -13,7 +13,7 @@ The Fastly adapter runs Mocktioneer on Fastly's Compute platform, providing glob
 
 ## Prerequisites
 
-1. **Fastly CLI 16.0.0** and **Viceroy 0.21.0** for local serving
+1. **Fastly CLI 16.0.0** and **Viceroy 0.22.0** for local serving
 
    ```bash
    brew install fastly/tap/fastly

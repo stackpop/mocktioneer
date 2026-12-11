@@ -29,6 +29,59 @@ const CORS_HEADERS = [
   "access-control-allow-headers: *, content-type",
 ].map((text) => Buffer.from(text));
 const EXCESSIVE_DEPTH = 1001;
+const F14_CASES = [
+  "auction-over-1mib",
+  "aps-over-1mib",
+  "mediation-over-8mib",
+  "mediation-exact-8mib",
+  "mediation-over-2mib",
+];
+const parameterOrders = (field) => [
+  `${field}: Validation error: length [{"value": Array [], "min": Number(1)}]`,
+  `${field}: Validation error: length [{"min": Number(1), "value": Array []}]`,
+];
+const jsonEof = (column) =>
+  `invalid JSON payload: EOF while parsing a value at line 1 column ${column}`;
+const deleteFrom = (allow) => [`method DELETE not allowed; allowed: ${allow}`];
+const BAD_REQUEST = [400, "bad_request"];
+const VALIDATION = [422, "validation"];
+const NOT_FOUND = [404, "not_found"];
+const NOT_ALLOWED = [405, "method_not_allowed"];
+// Case ID -> [status, kind, exact old messages, exact v1.0.0 message].
+const F15_MESSAGES = {
+  "pixel-missing": [...BAD_REQUEST, ["invalid query string: missing field `pid`"], "invalid query string"],
+  "sync-start-missing": [...BAD_REQUEST, ["invalid query string: missing field `ts_domain`"], "invalid query string"],
+  "aps-malformed": [...BAD_REQUEST, [jsonEof(9)], "invalid JSON payload"],
+  "auction-malformed": [...BAD_REQUEST, [jsonEof(6)], "invalid JSON payload"],
+  "mediation-malformed": [...BAD_REQUEST, [jsonEof(6)], "invalid JSON payload"],
+  "auction-validation": [
+    ...VALIDATION,
+    ["imp[0].media: imp requires at least one creative object (banner/video/audio/native)"],
+    "validation failed",
+  ],
+  "aps-validation": [...VALIDATION, parameterOrders("slots"), "validation failed"],
+  "mediation-validation": [...VALIDATION, parameterOrders("imp"), "validation failed"],
+  "unknown-path": [...NOT_FOUND, ["no route matched path: /wire-no-such-path"], "route not found"],
+  "fallback-large-404": [...NOT_FOUND, ["no route matched path: /wire-no-such-path"], "route not found"],
+  ...Object.fromEntries(
+    [
+      ["method-not-allowed-root", "GET, OPTIONS"],
+      ["method-not-allowed-sizes", "GET, OPTIONS"],
+      ["method-not-allowed-image", "GET, OPTIONS"],
+      ["method-not-allowed-creative", "GET, OPTIONS"],
+      ["method-not-allowed-click", "GET, OPTIONS"],
+      ["method-not-allowed-pixel", "GET, OPTIONS"],
+      ["method-not-allowed-aps-win", "GET, OPTIONS"],
+      ["method-not-allowed-aps-bid", "OPTIONS, POST"],
+      ["method-not-allowed-auction", "OPTIONS, POST"],
+      ["method-not-allowed-mediation", "OPTIONS, POST"],
+      ["method-not-allowed-sync-start", "GET, OPTIONS"],
+      ["method-not-allowed-sync-done", "GET, OPTIONS"],
+      ["method-not-allowed-resolve", "GET, OPTIONS"],
+      ["fallback-large-405", "GET, OPTIONS"],
+    ].map(([id, allow]) => [id, [...NOT_ALLOWED, deleteFrom(allow), "method not allowed"]]),
+  ),
+};
 const temporaryDirectories = [];
 let wire;
 
@@ -99,6 +152,7 @@ function response(body = Buffer.from("body"), status = 200, headers = []) {
   const reason = {
     200: "OK",
     204: "No Content",
+    302: "Found",
     400: "Bad Request",
     404: "Not Found",
     405: "Method Not Allowed",
@@ -249,7 +303,7 @@ function change_manifest(directories, changes) {
 }
 
 function body_cap_f14(name = "auction-over-1mib") {
-  const number = name === "mediation-over-8mib" ? "F7" : "C3";
+  const number = name.startsWith("mediation-") ? "F7" : "C3";
   const caseDefinition = {
     id: name,
     differences: [number, "C8", "F10", "F14"],
@@ -353,11 +407,7 @@ function body_cap_captures(name, beforeStatus, afterStatus, overrides = {}) {
 }
 
 test("test_cli_candidate_comparisons_require_f14_overflow_status", () => {
-  for (const name of [
-    "auction-over-1mib",
-    "aps-over-1mib",
-    "mediation-over-8mib",
-  ]) {
+  for (const name of F14_CASES) {
     for (const [before, after] of [
       [200, 200],
       [400, 400],
@@ -381,11 +431,7 @@ test("test_cli_candidate_comparisons_require_f14_overflow_status", () => {
 });
 
 test("test_cli_baseline_repeat_requires_unchanged_f14_cap_status", () => {
-  for (const name of [
-    "auction-over-1mib",
-    "aps-over-1mib",
-    "mediation-over-8mib",
-  ]) {
+  for (const name of F14_CASES) {
     for (const [before, after] of [
       [200, 200],
       [400, 400],
@@ -453,7 +499,7 @@ test("test_cli_f14_roles_do_not_relax_the_named_case_scope", () => {
       assert.notEqual(result.status, 0);
       assert.ok(
         result.stderr.includes(
-          "F14 used outside its three named body-cap cases",
+          "F14 used outside its named body-cap cases",
         ),
         result.stderr,
       );
@@ -1184,11 +1230,7 @@ test("test_historical_body_cap_metadata_retains_its_cors_removal_contract", () =
 });
 
 test("test_f14_body_caps_accept_success_and_previous_error_baselines", () => {
-  for (const name of [
-    "auction-over-1mib",
-    "aps-over-1mib",
-    "mediation-over-8mib",
-  ]) {
+  for (const name of F14_CASES) {
     const [caseDefinition, success, oldError, newError] = body_cap_f14(name);
     for (const before of [success, oldError]) {
       const changes = wire.compare_response(
@@ -1206,11 +1248,7 @@ test("test_f14_body_caps_accept_success_and_previous_error_baselines", () => {
 });
 
 test("test_f14_body_caps_accept_exact_baseline_and_candidate_repeats", () => {
-  for (const name of [
-    "auction-over-1mib",
-    "aps-over-1mib",
-    "mediation-over-8mib",
-  ]) {
+  for (const name of F14_CASES) {
     const [caseDefinition, ...responses] = body_cap_f14(name);
     for (const item of responses)
       assert.deepEqual(compare(caseDefinition, item, item), []);
@@ -1406,19 +1444,33 @@ test("test_corpus_is_explicit_and_has_separate_startup_scenarios", () => {
   assert.deepEqual(
     new Set(Object.keys(corpus.accepted_differences)),
     new Set([
-      ...Array.from({ length: 14 }, (_, index) => `F${index + 1}`),
+      ...Array.from({ length: 16 }, (_, index) => `F${index + 1}`),
       ...Array.from({ length: 8 }, (_, index) => `C${index + 1}`),
     ]),
   );
-  assert.equal(cases.length, 87);
-  assert.equal(cases.filter((item) => item.scenario === "seeded").length, 85);
+  assert.equal(cases.length, 89);
+  assert.equal(cases.filter((item) => item.scenario === "seeded").length, 87);
   assert.deepEqual(
     new Set(
       cases
         .filter((item) => item.differences.includes("F14"))
         .map((item) => item.id),
     ),
-    new Set(["auction-over-1mib", "aps-over-1mib", "mediation-over-8mib"]),
+    new Set(F14_CASES),
+  );
+  assert.deepEqual(
+    new Set(
+      cases
+        .filter((item) => item.differences.includes("F15"))
+        .map((item) => item.id),
+    ),
+    new Set(Object.keys(F15_MESSAGES)),
+  );
+  assert.deepEqual(
+    cases
+      .filter((item) => item.differences.includes("F16"))
+      .map((item) => item.id),
+    ["sync-start-forwarded-host"],
   );
   assert.deepEqual(
     new Set(
@@ -1752,6 +1804,7 @@ test("test_corpus_has_exact_boundaries_fallbacks_and_mediation_errors", () => {
     "aps-exact-1mib": 1024 ** 2,
     "mediation-exact-8mib": 8 * 1024 ** 2,
     "mediation-between-1-and-8mib": 2 * 1024 ** 2,
+    "mediation-over-2mib": 2 * 1024 ** 2 + 1,
     "fallback-large-404": 9 * 1024 ** 2,
     "fallback-large-405": 9 * 1024 ** 2,
   };
@@ -1760,6 +1813,13 @@ test("test_corpus_has_exact_boundaries_fallbacks_and_mediation_errors", () => {
     const [, , body] = wire.request_bytes(cases.get(name));
     assert.equal(body.length, size);
     assert.deepEqual(JSON.parse(body), JSON.parse(cases.get(name).body));
+  }
+  assert.equal(cases.get("mediation-between-1-and-8mib").transition, "body-boundary");
+  for (const name of ["mediation-exact-8mib", "mediation-over-2mib"]) {
+    const item = cases.get(name);
+    assert.equal(item.transition, "body-cap", name);
+    assert.equal(item.reference, "mediation-one-bidder", name);
+    assert.ok(!("required_status" in item), name);
   }
   assert.ok(cases.has("mediation-malformed"));
   assert.ok(cases.has("mediation-validation"));
@@ -1940,4 +2000,415 @@ test("test_cli_identical_malformed_captures_fail_closed_and_continue", () => {
     assert.match(result.stdout,/PASS two/);
     assert.ok(result.stderr.includes("1 wire case(s) failed"), result.stderr);
   }
+});
+
+function corpus_cases() {
+  return new Map(
+    readJson(join(HERE, "requests.json")).cases.map((item) => [item.id, item]),
+  );
+}
+
+// Writes complete captures for real corpus cases; pairs maps ID -> [before, after].
+function case_captures(pairs, overrides = {}) {
+  const corpus = readJson(join(HERE, "requests.json"));
+  corpus.cases = corpus.cases
+    .filter((item) => pairs.has(item.id))
+    .map((item) => ({ ...item, ...overrides[item.id] }));
+  const bytes = Buffer.from(JSON.stringify(corpus));
+  const root = temporary();
+  return ["before", "after"].map((side, index) => {
+    const directory = join(root, side);
+    mkdirSync(directory);
+    writeFileSync(join(directory, "requests.json"), bytes);
+    writeJson(join(directory, "capture.json"), {
+      scenario: "seeded",
+      base_url: wire.BASE_URL,
+      corpus_sha256: sha256(bytes),
+      cases: corpus.cases.map((item) => item.id),
+    });
+    for (const item of corpus.cases) {
+      const destination = join(directory, item.id);
+      mkdirSync(destination);
+      const [path, headers, body] = wire.request_bytes(item);
+      writeJson(join(destination, "request.json"), {
+        method: item.method,
+        path,
+        headers,
+      });
+      writeFileSync(join(destination, "request.body"), body);
+      writeFileSync(join(destination, "curl.exit"), "0\n");
+      const reply = pairs.get(item.id)[index];
+      writeFileSync(join(destination, "response.headers"), reply.head);
+      writeFileSync(join(destination, "response.body"), reply.body);
+    }
+    return directory;
+  });
+}
+
+function json_error(status, kind, message, extra = []) {
+  const body = wire.error_body(status, kind, message);
+  return response(body, status, [
+    `content-length: ${body.length}`,
+    "content-type: application/json",
+    ...extra,
+  ]);
+}
+
+test("test_f15_accepts_only_each_named_exact_category_only_message", () => {
+  const cases = corpus_cases();
+  for (const [id, [status, kind, olds, next]] of Object.entries(F15_MESSAGES)) {
+    const item = cases.get(id);
+    // Fallback cases use each side as its own small-body reference.
+    const check = (left, right, definition = item) =>
+      wire.compare_response(
+        definition,
+        left,
+        right,
+        ...(definition.reference ? [left, right] : []),
+      );
+    const other = status === 400 ? 422 : 400;
+    const after = json_error(status, kind, next);
+    assert.deepEqual(check(after, after), [], id);
+    for (const old of olds) {
+      const before = json_error(status, kind, old);
+      assert.deepEqual(check(before, before), [], id);
+      assert.deepEqual(
+        check(before, after),
+        ["F15: error.message/Content-Length"],
+        id,
+      );
+      for (const [label, left, right] of [
+        ["candidate text", before, json_error(status, kind, `${next}: detail`)],
+        ["candidate keeps detail", before, json_error(status, kind, `${old} `)],
+        ["baseline text", json_error(status, kind, old.slice(0, -1)), after],
+        ["candidate status", before, json_error(other, kind, next)],
+        [
+          "both status lines",
+          response(before.body, other, before.lines.slice(1)),
+          response(after.body, other, after.lines.slice(1)),
+        ],
+        ["candidate kind", before, json_error(status, "internal", next)],
+        ["extra header", before, json_error(status, kind, next, ["x-extra: 1"])],
+        ["reverse", after, before],
+      ]) {
+        assert.throws(
+          () => check(left, right),
+          wire.ContractError,
+          `${id}: ${label}`,
+        );
+      }
+      for (const outside of [
+        { id: "image-nonstandard", differences: ["F15"] },
+        { id: `${id}-unlisted`, differences: ["F15"] },
+      ]) {
+        assert.throws(
+          () => check(before, after, outside),
+          /F15 used outside its named category-only error cases/,
+          id,
+        );
+      }
+    }
+  }
+  const same = json_error(200, "none", "same");
+  assert.throws(
+    () => compare({ id: "root", differences: ["F15"] }, same, same),
+    /F15 used outside/,
+  );
+  for (const [id, changed] of [
+    ["method-not-allowed-root", { allow: "GET" }],
+    ["method-not-allowed-root", { method: "PUT" }],
+    ["unknown-path", { path: "/other" }],
+  ]) {
+    const [status, kind, [old], next] = F15_MESSAGES[id];
+    assert.throws(
+      () =>
+        compare(
+          { ...cases.get(id), ...changed },
+          json_error(status, kind, old),
+          json_error(status, kind, next),
+        ),
+      /unlisted category-only error change/,
+      id,
+    );
+  }
+});
+
+test("test_f15_composes_with_c8_f4_f10_and_fallback_references", () => {
+  const cases = corpus_cases();
+  const date = "date: Fri, 11 Dec 2026 18:49:13 GMT";
+  const old = (message, status, kind) => {
+    const body = wire.error_body(status, kind, message);
+    return response(body, status, [
+      `content-length: ${body.length}`,
+      "content-type: application/json",
+      date,
+    ]);
+  };
+  const pixelBody = wire.error_body(400, "bad_request", "invalid query string");
+  const pixel = response(pixelBody, 400, [
+    CORS_HEADERS[2],
+    "content-type: application/json",
+    ...CORS_HEADERS.slice(0, 2),
+    `content-length: ${pixelBody.length}`,
+    date,
+  ]);
+  assert.deepEqual(
+    compare(
+      cases.get("pixel-missing"),
+      old("invalid query string: missing field `pid`", 400, "bad_request"),
+      pixel,
+    ),
+    [
+      "C8: matched-error CORS",
+      "F15: error.message/Content-Length",
+      "F10: exact Content-Length group permutation",
+    ],
+  );
+  const methodBody = wire.error_body(405, "method_not_allowed", "method not allowed");
+  const method = (extra = []) =>
+    response(methodBody, 405, [
+      "allow: GET, OPTIONS",
+      "content-type: application/json",
+      `content-length: ${methodBody.length}`,
+      date,
+      ...extra,
+    ]);
+  const oldMethod = old(
+    "method DELETE not allowed; allowed: GET, OPTIONS",
+    405,
+    "method_not_allowed",
+  );
+  const routeBody = wire.error_body(404, "not_found", "route not found");
+  const route = (extra = []) =>
+    response(routeBody, 404, [
+      "content-type: application/json",
+      `content-length: ${routeBody.length}`,
+      date,
+      ...extra,
+    ]);
+  const oldRoute = old(
+    "no route matched path: /wire-no-such-path",
+    404,
+    "not_found",
+  );
+  const expected405 = [
+    "F4: Allow",
+    "F15: error.message/Content-Length",
+    "F10: exact Content-Length group permutation",
+  ];
+  const expected404 = expected405.slice(1);
+  assert.deepEqual(
+    compare(cases.get("method-not-allowed-root"), oldMethod, method()),
+    expected405,
+  );
+  assert.deepEqual(
+    compare(cases.get("unknown-path"), oldRoute, route()),
+    expected404,
+  );
+  for (const [id, before, after, expected] of [
+    ["fallback-large-405", oldMethod, method, expected405],
+    ["fallback-large-404", oldRoute, route, expected404],
+  ]) {
+    const item = cases.get(id);
+    assert.deepEqual(
+      wire.compare_response(item, before, after(), before, after()),
+      expected,
+    );
+    assert.throws(
+      () =>
+        wire.compare_response(
+          item,
+          before,
+          after(),
+          before,
+          after(["x-reference: changed"]),
+        ),
+      wire.ContractError,
+      id,
+    );
+    assert.throws(
+      () => wire.compare_response(item, before, after(), before, null),
+      /boundary\/fallback requires both small-body reference captures/,
+    );
+  }
+});
+
+test("test_parameter_order_baselines_become_only_the_f15_validation_payload", () => {
+  const cases = corpus_cases();
+  for (const [id, name] of [
+    ["aps-validation", "BASELINE_APS_PARAMETER_ORDER"],
+    ["mediation-validation", "BASELINE_MEDIATION_PARAMETER_ORDER"],
+  ]) {
+    const item = cases.get(id);
+    assert.equal(item.baseline_exception, name);
+    const [, , orders] = F15_MESSAGES[id];
+    const [first, second] = orders.map((message) =>
+      json_error(422, "validation", message),
+    );
+    const failed = json_error(422, "validation", "validation failed");
+    for (const before of [first, second])
+      assert.deepEqual(compare(item, before, failed), [
+        "F15: error.message/Content-Length",
+      ]);
+    assert.deepEqual(compare(item, failed, failed), []);
+    assert.deepEqual(compare(item, first, second), [`${name}: error.message`]);
+    const altered = json_error(
+      422,
+      "validation",
+      orders[0].replace("Number(1)", "Number(2)"),
+    );
+    for (const [label, before, after, pattern] of [
+      ["reverse", failed, first, /unlisted baseline validation error/],
+      ["baseline text", altered, failed, /unlisted baseline validation error/],
+      ["baseline before repeat", altered, second, /unlisted baseline validation error/],
+      [
+        "candidate text",
+        first,
+        json_error(422, "validation", "validation failed."),
+        /unlisted category-only error change/,
+      ],
+      [
+        "candidate kind",
+        first,
+        json_error(422, "bad_request", "validation failed"),
+        /unlisted category-only error change/,
+      ],
+      [
+        "candidate status",
+        first,
+        json_error(400, "validation", "validation failed"),
+        wire.ContractError,
+      ],
+      [
+        "extra header",
+        first,
+        json_error(422, "validation", "validation failed", ["x-extra: 1"]),
+        /status\/ordered headers differ/,
+      ],
+    ])
+      assert.throws(() => compare(item, before, after), pattern, `${id}: ${label}`);
+    assert.throws(
+      () => compare({ ...item, id: "auction-validation" }, first, failed),
+      /parameter-order exception used outside its single case/,
+    );
+  }
+});
+
+test("test_cli_parameter_order_candidates_require_the_f15_payload", () => {
+  const cases = corpus_cases();
+  for (const id of ["aps-validation", "mediation-validation"]) {
+    const [, , orders] = F15_MESSAGES[id];
+    const [first, second] = orders.map((message) =>
+      json_error(422, "validation", message),
+    );
+    const cors = (message) =>
+      json_error(422, "validation", message, CORS_HEADERS);
+    const failed = cors("validation failed");
+    const run = (before, after, options = [], overrides = {}) =>
+      compare_captures(
+        case_captures(new Map([[id, [before, after]]]), { [id]: overrides }),
+        options,
+      );
+    const pass = (result) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(result.stdout.includes(`PASS ${id}`), result.stdout);
+    };
+    pass(run(first, failed));
+    pass(run(second, failed));
+    pass(run(failed, failed));
+    for (const after of [cors(orders[0]), cors(orders[1])]) {
+      const result = run(first, after);
+      assert.notEqual(result.status, 0, id);
+      assert.ok(
+        result.stderr.includes(
+          "candidate requires the F15 validation failed payload",
+        ),
+        result.stderr,
+      );
+    }
+    pass(run(first, second, ["--baseline-repeat"]));
+    pass(run(first, first, ["--baseline-repeat"]));
+    const historical = cases
+      .get(id)
+      .differences.filter((number) => number !== "F15");
+    pass(run(first, cors(orders[1]), [], { differences: historical }));
+  }
+});
+
+test("test_f16_permits_only_the_ignored_forwarded_host_on_sync_start", () => {
+  const cases = corpus_cases();
+  const item = cases.get("sync-start-forwarded-host");
+  const plain = cases.get("sync-start-allowed");
+  assert.deepEqual(item, {
+    ...plain,
+    id: "sync-start-forwarded-host",
+    headers: [...plain.headers, "X-Forwarded-Host: proxy.example.test"],
+    differences: ["C6", "F10", "F16"],
+    reference: "sync-start-allowed",
+  });
+  const local = ["0574880c9334ebfe52b2aaa75aaa62ed", "http%3A%2F%2F127.0.0.1%3A8787"];
+  const proxy = ["807e5e8ee25938b3d6b63bba6ad60338", "https%3A%2F%2Fproxy.example.test"];
+  const reply = (
+    [uid, origin],
+    { candidate = false, cookie = uid, status = 302, extra = [] } = {},
+  ) => {
+    const fields = [
+      `location: https://ts.publisher.com/sync?partner=mocktioneer&uid=${uid}&return=${origin}%2Fsync%2Fdone`,
+      "cache-control: no-store, no-cache, must-revalidate, max-age=0",
+      `set-cookie: mtkid=${cookie}; Path=/; Max-Age=31536000; SameSite=None; Secure; HttpOnly`,
+    ].filter((line) => cookie !== null || !line.startsWith("set-cookie:"));
+    return response(Buffer.alloc(0), status, [
+      ...(candidate
+        ? [CORS_HEADERS[2], ...fields, ...CORS_HEADERS.slice(0, 2)]
+        : [...fields, ...CORS_HEADERS]),
+      "content-length: 0",
+      ...extra,
+      "date: Fri, 11 Dec 2026 18:49:13 GMT",
+    ]);
+  };
+  const baselinePlain = reply(local);
+  const baselineProxy = reply(proxy);
+  const candidate = reply(local, { candidate: true });
+  const check = (definition, before, after, references = [baselinePlain, candidate]) =>
+    wire.compare_response(definition, before, after, ...references);
+  assert.deepEqual(check(item, baselineProxy, candidate), [
+    "F16: X-Forwarded-Host ignored (proxy baseline and candidate reference verified)",
+    "C6/F10: exact empty-response header permutation",
+  ]);
+  assert.deepEqual(
+    check(item, baselineProxy, baselineProxy, [baselinePlain, baselinePlain]),
+    [],
+  );
+  assert.deepEqual(
+    check(item, candidate, candidate, [candidate, candidate]),
+    [],
+  );
+  for (const [label, definition, before, after, references] of [
+    ["unlisted case", { ...item, id: "sync-start-allowed" }, baselineProxy, candidate],
+    ["unlisted reference", { ...item, reference: "root" }, baselineProxy, candidate],
+    ["missing references", item, baselineProxy, candidate, [null, null]],
+    ["candidate keeps proxy cookie", item, baselineProxy, reply(local, { candidate: true, cookie: proxy[0] })],
+    ["candidate extra header", item, baselineProxy, reply(local, { candidate: true, extra: ["x-extra: 1"] })],
+    ["candidate status", item, baselineProxy, reply(local, { candidate: true, status: 400 })],
+    ["candidate reference differs", item, baselineProxy, candidate, [baselinePlain, reply(local, { candidate: true, extra: ["x-extra: 1"] })]],
+    ["baseline proxy return with local uid", item, reply([local[0], proxy[1]]), candidate],
+    ["baseline proxy uid with local return", item, reply([proxy[0], local[1]]), candidate],
+    ["baseline http proxy return", item, reply([proxy[0], "http%3A%2F%2Fproxy.example.test"]), candidate],
+    ["baseline keeps local cookie", item, reply(proxy, { cookie: local[0] }), candidate],
+    ["baseline extra header", item, reply(proxy, { extra: ["x-extra: 1"] }), candidate],
+    ["baseline status", item, reply(proxy, { status: 400 }), candidate],
+    ["baseline reference differs", item, baselineProxy, candidate, [reply(local, { extra: ["x-extra: 1"] }), candidate]],
+    [
+      "reference without set-cookie",
+      item,
+      reply(proxy, { cookie: null }),
+      reply(local, { candidate: true, cookie: null }),
+      [reply(local, { cookie: null }), reply(local, { candidate: true, cookie: null })],
+    ],
+  ])
+    assert.throws(
+      () => check(definition, before, after, references),
+      wire.ContractError,
+      label,
+    );
 });

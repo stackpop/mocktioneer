@@ -177,7 +177,9 @@ pub async fn handle_openrtb_auction(
 ```
 
 `MAX_BID_REQUEST_BYTES` is 1 MiB; config extraction happens before the body.
-Mediation retains `ValidatedJson` with the default 8 MiB cap. Imports come from
+Mediation retains `ValidatedJson` with the adapter's default cap, which is 8 MiB
+on Fastly, Cloudflare and Spin and 2 MiB on Axum and Docker.
+`EDGEZERO__ADAPTER__JSON_BODY_LIMIT_BYTES` raises the Axum cap. Imports come from
 `edgezero_core::extractor`, `edgezero_core::context`, and
 `edgezero_core::http::Response`, with `EdgeError` and `action` from `edgezero_core`.
 

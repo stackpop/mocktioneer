@@ -8,7 +8,7 @@ Before you begin, ensure you have:
 
 - **Rust 1.98.1** (see `.tool-versions`)
 - **Node.js 24.20.0** (for docs and browser tests)
-- **Fastly CLI 16.0.0 / Viceroy 0.21.0** (optional, for Fastly adapter): `brew install fastly/tap/fastly`
+- **Fastly CLI 16.0.0 / Viceroy 0.22.0** (optional, for Fastly adapter): `brew install fastly/tap/fastly`
 - **Wrangler** (optional, for Cloudflare adapter): `npm install -g wrangler`
 - **WASM targets** (for edge adapters):
   - Fastly: `rustup target add wasm32-wasip1`
