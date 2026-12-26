@@ -115,11 +115,12 @@ return empty error responses, as described on their endpoint pages:
 }
 ```
 
-When a request validator fails, the 422 `message` names the first failing field
-path and rule, such as ``imp[0].media: failed `missing_media` validation``. It
-never echoes the rejected value, and custom validator messages do not reach
-clients. Axum and the Docker image keep `status` and `kind` but return fixed text
-for framework errors; see
+For EdgeZero's validated JSON and query extractors, Fastly, Cloudflare and Spin
+return a 422 `message` naming the first failing field and rule, such as
+``imp[0].media: failed `missing_media` validation``, without the rejected value.
+Axum and Docker return `validation failed`. The custom static asset size
+extractor returns its own validation message on every adapter, such as
+`size: expected format <width>x<height>.(svg|html)`. See
 [Axum runtime defaults](../guide/adapters/axum#runtime-defaults).
 
 ### HTTP Status Codes

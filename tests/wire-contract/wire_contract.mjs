@@ -937,6 +937,43 @@ function read_capture(directory) {
   ];
 }
 
+// A listed difference only permits a change; a candidate must also reach its target.
+function require_candidate(case_, response, reference) {
+  const differences = case_.differences ?? [];
+  if (differences.includes("C8")) require_cors(response.lines);
+  if (differences.includes("F4")) {
+    const allow = response.lines
+      .slice(1)
+      .filter((line) => header_name(line) === "allow");
+    require(response.status === 405 &&
+      allow.length === 1 &&
+      field_value(allow[0]) ===
+        case_.allow, `F4 candidate requires 405 with Allow: ${case_.allow}`);
+  }
+  if (differences.includes("F15")) {
+    const [status, kind, message] = CATEGORY_ONLY[F15_CASES.get(case_.id)[0]];
+    require(response.status === status &&
+      response.body.equals(
+        error_body(status, kind, message),
+      ), `candidate requires the F15 ${message} payload`);
+  }
+  if (differences.includes("F16")) {
+    try {
+      compare_response({ mask: case_.mask }, reference, response);
+    } catch (error) {
+      throw new ContractError(
+        `F16 candidate must match its ${case_.reference} reference: ${error.message}`,
+      );
+    }
+  }
+  if (BODY_CAP_CASES.has(case_.id) && case_.transition === "body-cap") {
+    const f14 = differences.includes("F14");
+    const expected = f14 ? 413 : CORS_ERROR_STATUSES[case_.id];
+    require(response.status ===
+      expected, `${f14 ? "F14" : "historical body-cap"} candidate requires ${expected}`);
+  }
+}
+
 function compare(args) {
   const before = resolve(args.before),
     after = resolve(args.after);
@@ -967,36 +1004,27 @@ function compare(args) {
         require(readFileSync(join(before, id, name)).equals(
           readFileSync(join(after, id, name)),
         ), "request bytes differ");
-      const reference = case_.reference,
+      const repeat = args["baseline-repeat"],
+        reference = case_.reference,
         before_response = read_response(before, id),
-        after_response = read_response(after, id);
+        after_response = read_response(after, id),
+        after_reference = reference ? read_response(after, reference) : null;
+      if (repeat)
+        require(before_response.status ===
+          after_response.status, "baseline repeat requires unchanged status");
       const changes = compare_response(
         case_,
         before_response,
         after_response,
         reference ? read_response(before, reference) : null,
-        reference ? read_response(after, reference) : null,
+        after_reference,
       );
-      // Baseline repeats preserve historical behavior; candidates must enforce it.
-      if (!args["baseline-repeat"] && case_.differences?.includes("C8"))
-        require_cors(after_response.lines);
-      if (
-        !args["baseline-repeat"] &&
-        case_.baseline_exception &&
-        case_.differences?.includes("F15")
-      )
-        require(after_response.body.equals(
-          category_only_bodies(case_)[2],
-        ), `${case_.baseline_exception} candidate requires the F15 validation failed payload`);
-      if (BODY_CAP_CASES.has(case_.id) && case_.transition === "body-cap") {
-        const f14 = case_.differences?.includes("F14");
-        const expected = f14 ? 413 : CORS_ERROR_STATUSES[case_.id];
-        require(args["baseline-repeat"]
-          ? before_response.status === after_response.status
-          : after_response.status === expected, args["baseline-repeat"]
-          ? `${f14 ? "F14" : "historical body-cap"} baseline repeat requires unchanged status`
-          : `${f14 ? "F14" : "historical body-cap"} candidate requires ${expected}`);
-      }
+      // A repeat permits only masked values and the documented parameter orders.
+      if (repeat)
+        require(changes.every(
+          (change) => change === `${case_.baseline_exception}: error.message`,
+        ), `baseline repeat permits no migration change: ${changes.join("; ")}`);
+      else require_candidate(case_, after_response, after_reference);
       console.log(
         `PASS ${id}${changes.length ? ": " + changes.join("; ") : ""}`,
       );

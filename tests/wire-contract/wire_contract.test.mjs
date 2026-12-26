@@ -448,9 +448,7 @@ test("test_cli_baseline_repeat_requires_unchanged_f14_cap_status", () => {
       } else {
         assert.notEqual(result.status, 0);
         assert.ok(
-          result.stderr.includes(
-            "F14 baseline repeat requires unchanged status",
-          ),
+          result.stderr.includes("baseline repeat requires unchanged status"),
           result.stderr,
         );
       }
@@ -1905,13 +1903,19 @@ test("test_json_number_spelling_and_unicode_escape_bytes_are_protected", () => {
 });
 
 
-function cors_error_captures(id, status, withCors) {
+function cors_error_captures(id, status, withCors, repeat = false) {
   const corpus = readJson(join(HERE, "requests.json"));
   const item = corpus.cases.find((c) => c.id === id);
   assert.ok(item.differences.includes("C8"));
   corpus.cases = [item];
   const bytes = Buffer.from(JSON.stringify(corpus));
   const root = temporary();
+  const [, kind, [old], next] = F15_MESSAGES[id] ?? [
+    status,
+    "validation",
+    ["fixture error"],
+    "fixture error",
+  ];
   return ["before", "after"].map((side) => {
     const dir = join(root, side), dest = join(dir, id);
     mkdirSync(dest, {recursive: true});
@@ -1924,7 +1928,11 @@ function cors_error_captures(id, status, withCors) {
     writeJson(join(dest, "request.json"), {method: item.method, path, headers});
     writeFileSync(join(dest, "request.body"), body);
     writeFileSync(join(dest, "curl.exit"), "0\n");
-    const replyBody = wire.error_body(status, "validation", "fixture error");
+    const replyBody = wire.error_body(
+      status,
+      kind,
+      side === "after" && !repeat ? next : old,
+    );
     const reply = response(replyBody, status, [
       "content-length: " + replyBody.length, ...(withCors ? CORS_HEADERS : []),
     ]);
@@ -1943,7 +1951,10 @@ test("test_cli_candidates_require_cors_on_render_pixel_and_sync_errors", () => {
     const candidate = compare_captures(missing);
     assert.notEqual(candidate.status, 0, id);
     assert.match(candidate.stderr, /expected one exact access-control-allow-origin header/);
-    const repeat = compare_captures(missing, ["--baseline-repeat"]);
+    const repeat = compare_captures(
+      cors_error_captures(id, status, false, true),
+      ["--baseline-repeat"],
+    );
     assert.equal(repeat.status, 0, repeat.stderr);
     const complete = compare_captures(cors_error_captures(id, status, true));
     assert.equal(complete.status, 0, complete.stderr);
@@ -2411,4 +2422,59 @@ test("test_f16_permits_only_the_ignored_forwarded_host_on_sync_start", () => {
       wire.ContractError,
       label,
     );
+  const captures = (forwarded) =>
+    case_captures(
+      new Map([
+        ["sync-start-allowed", [baselinePlain, candidate]],
+        ["sync-start-forwarded-host", [baselineProxy, forwarded]],
+      ]),
+    );
+  const ignored = compare_captures(captures(candidate));
+  assert.equal(ignored.status, 0, ignored.stderr);
+  const kept = compare_captures(captures(reply(proxy, { candidate: true })));
+  assert.notEqual(kept.status, 0, kept.stdout);
+  assert.ok(
+    kept.stderr.includes("F16 candidate must match its sync-start-allowed reference"),
+    kept.stderr,
+  );
+});
+
+test("test_cli_candidates_must_reach_f4_and_f15_targets", () => {
+  const run = (id, before, after, options = []) =>
+    compare_captures(case_captures(new Map([[id, [before, after]]])), options);
+  const fails = (result, message) => {
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.ok(result.stderr.includes(message), result.stderr);
+  };
+  const [, , [oldPid], newPid] = F15_MESSAGES["pixel-missing"];
+  const pidBaseline = json_error(400, "bad_request", oldPid);
+  const pidCandidate = json_error(400, "bad_request", newPid, CORS_HEADERS);
+  const pid = run("pixel-missing", pidBaseline, pidCandidate);
+  assert.equal(pid.status, 0, pid.stderr);
+  fails(
+    run(
+      "pixel-missing",
+      pidBaseline,
+      json_error(400, "bad_request", oldPid, CORS_HEADERS),
+    ),
+    "candidate requires the F15 invalid query string payload",
+  );
+  fails(
+    run("pixel-missing", pidBaseline, pidCandidate, ["--baseline-repeat"]),
+    "baseline repeat permits no migration change: C8",
+  );
+  const [, , [oldDelete], newDelete] = F15_MESSAGES["method-not-allowed-pixel"];
+  const deleteBaseline = json_error(405, "method_not_allowed", oldDelete);
+  const deleteCandidate = (extra) =>
+    json_error(405, "method_not_allowed", newDelete, extra);
+  const allowed = run(
+    "method-not-allowed-pixel",
+    deleteBaseline,
+    deleteCandidate(["allow: GET, OPTIONS"]),
+  );
+  assert.equal(allowed.status, 0, allowed.stderr);
+  fails(
+    run("method-not-allowed-pixel", deleteBaseline, deleteCandidate([])),
+    "F4 candidate requires 405 with Allow: GET, OPTIONS",
+  );
 });

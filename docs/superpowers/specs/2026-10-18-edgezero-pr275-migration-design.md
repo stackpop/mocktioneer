@@ -21,7 +21,7 @@
     decision with the explicitly requested latest-head adoption (§11).
   - It contains release `v0.0.10` and the IABTechLab transfer (#419). Nothing on
     edgezero `main` is missing from it.
-- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). R19 aligns docs and the wire corpus with the measured `v1.0.0` behavior. Execution is tracked in
+- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). R19 aligns docs and the wire corpus with the measured `v1.0.0` behavior. R20 tightens the wire comparator and corrects two doc statements after review. Execution is tracked in
   the [implementation plan](../plans/2026-10-20-edgezero-pr275-migration-implementation.md).
 - **Revision history:**
   - **R1:** initial draft.
@@ -1536,3 +1536,28 @@ gains exact, case-scoped exceptions for the category-only text, the narrowed
 parameter-order baselines, the Axum mediation boundary (2 MiB + 1 and 8 MiB
 become 413) and an `X-Forwarded-Host` sync case. Docs, `.tool-versions` and
 `CLAUDE.md` follow.
+
+### R20: review feedback on `8859ac2` (2026-12-26)
+
+Christian Pavilonis approved `8859ac2` with four non-blocking findings. Each was
+confirmed against the code and a live Axum server.
+
+- **Candidate comparisons.** An accepted difference only permitted a change, so
+  a candidate that still matched the baseline passed F4, F15 and F16. Ordinary
+  comparisons now also require the candidate to reach each target: the exact
+  `Allow` on F4 405s, the category-only status and payload on all 24 F15 cases
+  (previously only the two parameter-order cases), and for F16 a response equal
+  to the candidate's own `sync-start-allowed` reference. The C8 and body-cap
+  checks are unchanged.
+- **Baseline repeats.** `--baseline-repeat` applied the migration exceptions. A
+  repeat now requires unchanged statuses and fails on any accepted difference,
+  so only generated IDs, `Date` and the two documented parameter orders vary.
+- **Handler-run validation.** R19's 422 statement covers EdgeZero's validated
+  JSON and query extractors. The static asset size check validates inside the
+  handler (`extract_size`), so `size: expected format <width>x<height>.(svg|html)`
+  reaches clients on every adapter, Axum included.
+- **Request records.** `EDGEZERO__LOGGING__REQUEST_RECORDS=false` disables only
+  Axum's native `request_terminal` record. The `RequestLogger` middleware in
+  `edgezero.toml` still logs matched requests.
+
+No Rust source or corpus change; the corpus digest is unchanged.

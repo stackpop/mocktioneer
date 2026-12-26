@@ -204,9 +204,10 @@ Mocktioneer's handlers raise keep their text on every adapter, such as
 
 ### Request Records
 
-Axum logs one INFO record per request. Set
-`EDGEZERO__LOGGING__REQUEST_RECORDS=false` to turn it off. The variable accepts
-only `true` or `false`.
+Set `EDGEZERO__LOGGING__REQUEST_RECORDS=false` to disable Axum's native
+`request_terminal` records. The variable accepts only `true` or `false`.
+The separate `RequestLogger` middleware that `edgezero.toml` enables still logs
+matched requests.
 
 ## Development Workflow
 

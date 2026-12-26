@@ -1205,3 +1205,16 @@ mediation default and ignore-by-default forwarded headers.
 4. Verify: the full suite at the final commit, a live `main` → candidate wire
    comparison (seeded, unseeded, baseline repeat), and CI for Fastly on 0.22.0
    and Cloudflare in Chrome.
+
+## R20: review feedback on `8859ac2` (2026-12-26)
+
+The user approved fixing all four review findings (spec R20).
+
+1. Comparator: candidate targets for F4, F15 (all 24 cases) and F16; repeat
+   mode rejects every accepted difference. CLI tests reproduce each reported
+   mutation.
+2. Docs: extractor-scoped 422 wording in `docs/api/index.md` and `CLAUDE.md`,
+   the request-records scope in the Axum guide, and the comparator README.
+3. Verify: comparator tests; live Axum captures of `main` twice and of the
+   candidate, with candidate and repeat comparisons and the reported mutations
+   replayed; the full suite at the final commit.

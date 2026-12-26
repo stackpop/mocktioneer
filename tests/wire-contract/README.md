@@ -77,11 +77,15 @@ node tests/wire-contract/wire_contract.mjs compare --baseline-repeat \
   --before /tmp/mocktioneer-wire/before/unseeded --after /tmp/mocktioneer-wire/before-repeat/unseeded
 ```
 
-Ordinary comparisons treat the after capture as a candidate and require 413 for
-F14 overflow cases, 400 for historical cap cases without F14, complete CORS
-fields on every C8 error, and F15's `validation failed` payload on both
-parameter-order cases. `--baseline-repeat` permits historical 200/200 and
-400/400 repetitions, and requires unchanged overflow statuses. Use it for both
+Ordinary comparisons treat the after capture as a candidate. An accepted
+difference only permits a change, so the candidate must also reach each target:
+413 for F14 overflow cases, 400 for historical cap cases without F14, complete
+CORS fields on every C8 error, the exact `Allow` on every F4 405, F15's
+category-only status and payload on all 24 F15 cases, and for F16 a response
+equal to its own `sync-start-allowed` reference. `--baseline-repeat` permits
+historical 200/200 and 400/400 repetitions but no accepted difference: it
+requires unchanged statuses and lets only generated IDs, `Date` and the two
+documented parameter orders vary. Use it for both
 original and immediately preceding baseline self/repeat checks. Candidate
 self/repeat and baseline→candidate comparisons use the ordinary command.
 The flag is an operator assertion: capture manifests do not attest a revision
@@ -117,7 +121,8 @@ routing 404s and the 405s, including both large fallbacks. Each case's exact old
 message, built from its missing field, JSON EOF position, validation detail,
 request path, or method and `allow` list, must become exactly `invalid query
 string`, `invalid JSON payload`, `validation failed`, `route not found` or
-`method not allowed`. It fires only when bodies differ. Status, kind and every
+`method not allowed`. It fires only when bodies differ, and an ordinary
+comparison fails a candidate that keeps the old message. Status, kind and every
 ordered header stay exact apart from Content-Length; C8, F4 and F10 apply as
 before. Fallbacks still match their small-body reference within each revision.
 
@@ -125,7 +130,8 @@ F16 covers `sync-start-forwarded-host`, which repeats `sync-start-allowed` with
 `X-Forwarded-Host: proxy.example.test`. The baseline honours the header, while
 v1.0.0 Axum ignores it without trusted-proxy configuration. When Location
 differs, the baseline must equal its `sync-start-allowed` reference except for
-the exact proxy Location and proxy-derived mtkid Set-Cookie values. The candidate
+the exact proxy Location and proxy-derived mtkid Set-Cookie values. In every
+ordinary comparison, even when Location matches the baseline, the candidate
 must equal its own `sync-start-allowed` reference byte for byte after Date
 masking.
 
