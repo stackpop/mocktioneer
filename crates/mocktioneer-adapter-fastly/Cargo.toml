@@ -15,18 +15,17 @@ path = "src/main.rs"
 default = []
 fastly = ["edgezero-adapter-fastly/fastly"]
 
-[dependencies]
-edgezero-adapter-fastly = { workspace = true }
-log = { workspace = true }
-mocktioneer-core = { workspace = true }
-
+# Host builds compile only a stub, so every dependency is wasm-only.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+mocktioneer-core = { workspace = true }
 edgezero-adapter-fastly = { workspace = true, features = ["fastly"] }
 edgezero-core = { workspace = true }
 fastly = { workspace = true }
 
 # Contract tests seed the typed-config blob in-process (no Viceroy fixture).
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+edgezero-adapter-fastly = { workspace = true, features = ["fastly", "test-utils"] }
+futures = { workspace = true }
 async-trait = { workspace = true }
 serde_json = { workspace = true }
 

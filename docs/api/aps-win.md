@@ -77,6 +77,12 @@ async function reportWin(slot, price) {
 
 ## Error Responses
 
+The bodies below are what Fastly, Cloudflare and Spin return. A 422 message names
+the failing field and rule and never echoes the rejected value. Axum and the
+Docker image keep the same `status` and `kind` but return fixed text:
+`invalid query string` for the 400 responses and `validation failed` for the
+422 responses.
+
 ### Missing slot (400)
 
 ```bash
@@ -86,8 +92,9 @@ curl "http://127.0.0.1:8787/aps/win?price=2.50"
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "slot: missing required field"
+    "kind": "bad_request",
+    "message": "invalid query string: missing field `slot`",
+    "status": 400
   }
 }
 ```
@@ -101,8 +108,9 @@ curl "http://127.0.0.1:8787/aps/win?slot=header-banner"
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "price: missing required field"
+    "kind": "bad_request",
+    "message": "invalid query string: missing field `price`",
+    "status": 400
   }
 }
 ```
@@ -116,13 +124,14 @@ curl "http://127.0.0.1:8787/aps/win?slot=header-banner&price=-1.0"
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "price: must be >= 0"
+    "kind": "validation",
+    "message": "price: failed `range` validation",
+    "status": 422
   }
 }
 ```
 
-### Empty slot (400)
+### Empty slot (422)
 
 ```bash
 curl "http://127.0.0.1:8787/aps/win?slot=&price=2.50"
@@ -131,8 +140,9 @@ curl "http://127.0.0.1:8787/aps/win?slot=&price=2.50"
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "slot: must have at least 1 character"
+    "kind": "validation",
+    "message": "slot: failed `length` validation",
+    "status": 422
   }
 }
 ```

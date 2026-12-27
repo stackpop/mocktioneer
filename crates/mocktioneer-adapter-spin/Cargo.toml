@@ -1,6 +1,6 @@
 [package]
 name = "mocktioneer-adapter-spin"
-description = "Spin / Fermyon adapter for Mocktioneer (wasm32-wasip1)."
+description = "Spin / Fermyon adapter for Mocktioneer (wasm32-wasip2)."
 authors = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
@@ -19,13 +19,10 @@ path = "src/lib.rs"
 default = ["spin"]
 spin = ["edgezero-adapter-spin/spin"]
 
-[dependencies]
-anyhow = { workspace = true }
-edgezero-adapter-spin = { workspace = true }
-edgezero-core = { workspace = true }
-mocktioneer-core = { workspace = true }
-
+# Host builds compile only a stub, so every dependency is wasm-only.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+mocktioneer-core = { workspace = true }
+anyhow = { workspace = true }
 edgezero-adapter-spin = { workspace = true, features = ["spin"] }
 edgezero-core = { workspace = true }
 spin-sdk = { workspace = true }

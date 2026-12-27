@@ -42,9 +42,9 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
 
-      # The official `rust` image does not publish every patch release as its
-      # own tag (1.98.1 has no `-slim-bookworm` variant, while the `1.98` alias
-      # tracks the newest published patch). Fall back to the minor alias when
+      # The official `rust` image does not always publish a patch release as its
+      # own `-slim-bookworm` tag, while the minor alias (for example `1.100`)
+      # tracks the newest published patch. Fall back to the minor alias when
       # the exact patch tag is absent so a toolchain bump in `.tool-versions`
       # can't break the image build on a tag that was never pushed.
       - name: Get Rust version from .tool-versions

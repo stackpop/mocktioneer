@@ -84,6 +84,10 @@ MOCKTIONEER_PIXEL_ID=my-custom-id ./examples/pixel_request.sh
 
 ### Error Responses
 
+The bodies below are what Fastly, Cloudflare and Spin return. Axum and the Docker
+image keep the same `status` and `kind` but return fixed text:
+`invalid query string` for 400 and `validation failed` for 422.
+
 #### Missing pid (400)
 
 ```bash
@@ -94,8 +98,9 @@ curl http://127.0.0.1:8787/pixel
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "pid: missing required field"
+    "kind": "bad_request",
+    "message": "invalid query string: missing field `pid`",
+    "status": 400
   }
 }
 ```
@@ -105,6 +110,16 @@ curl http://127.0.0.1:8787/pixel
 ```bash
 curl "http://127.0.0.1:8787/pixel?pid=$(python -c 'print("x"*200)')"
 # Returns 422 Unprocessable Entity
+```
+
+```json
+{
+  "error": {
+    "kind": "validation",
+    "message": "pid: failed `length` validation",
+    "status": 422
+  }
+}
 ```
 
 ---
