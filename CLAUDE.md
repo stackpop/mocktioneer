@@ -27,7 +27,7 @@ tests/playwright/                 # Playwright e2e tests (creative visibility, s
 
 ## Toolchain & Versions
 
-- **Rust**: 1.98.1 (from `.tool-versions`)
+- **Rust**: 1.100.1 (from `.tool-versions`)
 - **Node.js**: 24.20.0 (for docs site and Playwright tests)
 - **Fastly CLI**: v16.0.0
 - **Viceroy**: 0.22.0

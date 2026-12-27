@@ -6,10 +6,10 @@ Get up and running with Mocktioneer quickly.
 
 Before you begin, ensure you have:
 
-- **Rust 1.98.1** (see `.tool-versions`)
+- **Rust 1.100.1** (see `.tool-versions`)
 - **Node.js 24.20.0** (for docs and browser tests)
 - **Fastly CLI 16.0.0 / Viceroy 0.22.0** (optional, for Fastly adapter): `brew install fastly/tap/fastly`
-- **Wrangler** (optional, for Cloudflare adapter): `npm install -g wrangler`
+- **Wrangler 4.159+ and worker-build 0.9** (optional, for Cloudflare adapter): `npm install -g wrangler`, `cargo install worker-build --version 0.9.0 --locked`
 - **WASM targets** (for edge adapters):
   - Fastly: `rustup target add wasm32-wasip1`
   - Cloudflare: `rustup target add wasm32-unknown-unknown`
@@ -33,7 +33,7 @@ The EdgeZero CLI provides a unified interface for all adapters, but it is mainta
 If you have access to the EdgeZero repo:
 
 ```bash
-cargo install --git https://github.com/IABTechLab/edgezero.git --tag v1.0.0 edgezero-cli --features cli
+cargo install --git https://github.com/IABTechLab/edgezero.git --tag v1.1.0 edgezero-cli --features cli
 ```
 
 Or run it from a local EdgeZero checkout:

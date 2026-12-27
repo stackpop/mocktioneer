@@ -101,7 +101,7 @@ The EdgeZero CLI provides a unified interface for all adapters. It's maintained 
 
 ```bash
 # Install (requires access to EdgeZero repo)
-cargo install --git https://github.com/IABTechLab/edgezero.git --tag v1.0.0 edgezero-cli --features cli
+cargo install --git https://github.com/IABTechLab/edgezero.git --tag v1.1.0 edgezero-cli --features cli
 
 # Serve any adapter
 edgezero serve --adapter axum

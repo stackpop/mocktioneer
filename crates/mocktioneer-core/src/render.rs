@@ -127,19 +127,17 @@ pub fn extract_ec_info(req: &OpenRTBRequest) -> EdgeCookieInfo {
     let ec_id = user.and_then(|usr| usr.id.clone());
 
     // Try top-level user.eids (OpenRTB 2.6), fall back to user.ext.eids (Prebid/2.5).
-    let eids = user
-        .map(|usr| {
-            if usr.eids.is_empty() {
-                usr.ext
-                    .as_ref()
-                    .and_then(|ext| ext.get("eids"))
-                    .and_then(|val| serde_json::from_value::<Vec<Eid>>(val.clone()).ok())
-                    .unwrap_or_default()
-            } else {
-                usr.eids.clone()
-            }
-        })
-        .unwrap_or_default();
+    let eids = user.map_or_default(|usr| {
+        if usr.eids.is_empty() {
+            usr.ext
+                .as_ref()
+                .and_then(|ext| ext.get("eids"))
+                .and_then(|val| serde_json::from_value::<Vec<Eid>>(val.clone()).ok())
+                .unwrap_or_default()
+        } else {
+            usr.eids.clone()
+        }
+    });
 
     let mocktioneer_eid_uid = eids.iter().find_map(|eid| {
         if eid.source == MOCKTIONEER_SOURCE_DOMAIN {
@@ -189,7 +187,7 @@ pub fn iframe_html(
 
     let safe_json = meta_json.replace("--", "- -");
 
-    let bid_str = bid.map(|price| format!("{price:.2}")).unwrap_or_default();
+    let bid_str = bid.map_or_default(|price| format!("{price:.2}"));
 
     let data = serde_json::json!({
         "BID": bid_str,
@@ -228,9 +226,7 @@ pub fn info_html(host: &str) -> String {
 #[must_use]
 pub fn render_svg(width: i64, height: i64, bid: Option<f64>) -> String {
     let (font, cap_y, cap_font) = svg_layout(width, height);
-    let bid_label = bid
-        .map(|price| format!(" \u{2014} ${price:.2}"))
-        .unwrap_or_default();
+    let bid_label = bid.map_or_default(|price| format!(" \u{2014} ${price:.2}"));
     let data = serde_json::json!({
         "BIDLBL": bid_label,
         "CAPFONT": cap_font,

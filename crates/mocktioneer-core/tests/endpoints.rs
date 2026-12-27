@@ -273,7 +273,7 @@ mod tests {
                     ))),
                     StatusCode::SERVICE_UNAVAILABLE,
                     "config_out_of_date",
-                    "app config failed validation for field `bid_cpm`",
+                    "app config failed validation",
                     Some("60"),
                 ),
                 (

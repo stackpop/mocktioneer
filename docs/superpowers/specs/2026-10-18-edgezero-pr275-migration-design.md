@@ -21,7 +21,7 @@
     decision with the explicitly requested latest-head adoption (§11).
   - It contains release `v0.0.10` and the IABTechLab transfer (#419). Nothing on
     edgezero `main` is missing from it.
-- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). R19 aligns docs and the wire corpus with the measured `v1.0.0` behavior. R20 tightens the wire comparator and corrects two doc statements after review. Execution is tracked in
+- **Status:** migration and review fixes implemented; review errata and latest-head qualification are tracked in R15/R16. R14 evidence is historical. R18 repins to the `v1.0.0` release and records the user's JWKS destination decision (any syntactically valid publisher host; deployment DNS/IP egress controls). R19 aligns docs and the wire corpus with the measured `v1.0.0` behavior. R20 tightens the wire comparator and corrects two doc statements after review. R21 moves to EdgeZero `v1.1.0` and Rust 1.100.1. Execution is tracked in
   the [implementation plan](../plans/2026-10-20-edgezero-pr275-migration-implementation.md).
 - **Revision history:**
   - **R1:** initial draft.
@@ -1561,3 +1561,44 @@ confirmed against the code and a live Axum server.
   `edgezero.toml` still logs matched requests.
 
 No Rust source or corpus change; the corpus digest is unchanged.
+
+### R21: EdgeZero `v1.1.0` and Rust 1.100.1 (2026-12-27)
+
+The user asked to move to the latest EdgeZero release (`v1.1.0`, `bdda74c1`,
+2026-12-23) and to Rust 1.100.1. A probe at `46c3dff` showed every Rust gate
+passes on both 1.98.1 and 1.100.1; the toolchain bump is the user's choice, not
+a requirement.
+
+- **Pins.** All six EdgeZero dependencies move to `v1.1.0`. `worker` moves to
+  `=0.9.0` (wasm-bindgen 0.2.130), which forces `wasm-bindgen-test` `=0.3.80`.
+  The lock also moves `http` 1.6.0, `hyper` 1.13.1, `bytes` 1.12.2 and the
+  decoder stack to EdgeZero's exact pins. `validator`, `spin-sdk`, `sha2` and
+  `fastly` are unchanged.
+- **Typed config errors (#496).** An invalid typed config still returns 503
+  `config_out_of_date` with `Retry-After: 60`, but the public message no longer
+  names the field: ``app config failed validation for field `bid_cpm` ``
+  becomes `app config failed validation`. The missing-blob message is
+  unchanged.
+- **Rust 1.100.1.** Clippy 1.100 adds `rest_pattern_accessible_field`, allowed
+  workspace-wide as EdgeZero does, and extends `map_unwrap_or` and
+  `assert_is_empty`, fixed at the five and two call sites. Cargo's new
+  `unused_dependencies` lint flagged host builds of the Fastly, Cloudflare and
+  Spin adapters; their dependencies move to the `wasm32` table, matching
+  EdgeZero's scaffold, and the unused `log` dependency leaves the Fastly
+  adapter. The Docker builder defaults to `rust:1.100-slim-bookworm`.
+- **Local provisioning (#287).** Mocktioneer keeps committing its adapter
+  manifests; nothing in EdgeZero requires generated manifests. Fastly
+  `config push --local` now refuses to create the local store, so the docs add
+  `provision --adapter fastly --local` first. Cloudflare gains
+  `provision --local`, which writes a placeholder KV binding and `.dev.vars`.
+  The provisioning sidecars (`.dev.vars`, Fastly lock and staging files) are
+  gitignored.
+- **Spin cloud target.** A Spin `config push` reaches Fermyon Cloud only with
+  `[adapters.spin.adapter].cloud = true`; Mocktioneer doesn't set it.
+- **Cloudflare tooling.** `worker` 0.9 needs worker-build 0.9 and Wrangler
+  4.159 or newer. The compatibility date stays 2023-05-01 with its flags.
+
+Unchanged by inspection of the `v1.0.0..v1.1.0` diff: framework error text,
+404/405 and `Allow`, CORS, framing, body limits, forwarded-host handling and the
+Axum `EDGEZERO__*` variables. The wire corpus is expected to be byte-identical;
+a live capture confirms it.

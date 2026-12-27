@@ -11,7 +11,7 @@ Deterministic OpenRTB banner bidder for edge platforms. Test client integrations
 
 ## Quick Start
 
-Use Rust 1.98.1; docs and browser tests use Node.js 24.20.0. Edge runtime
+Use Rust 1.100.1; docs and browser tests use Node.js 24.20.0. Edge runtime
 versions are listed in [Getting Started](https://stackpop.github.io/mocktioneer/guide/getting-started).
 
 ```bash

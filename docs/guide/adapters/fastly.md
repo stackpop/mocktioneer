@@ -32,12 +32,18 @@ The Fastly adapter runs Mocktioneer on Fastly's Compute platform, providing glob
 
 ::: tip Push the config first
 `/openrtb2/auction` and `/e/dtb/bid` are fail-loud — push the typed config to
-the Fastly config store before serving (static/pixel/sizes work without it):
+the Fastly config store before serving (static/pixel/sizes work without it).
+Provision the local config store once first; `config push --local` refuses to
+create it:
 
 ```bash
 cp mocktioneer.toml.example mocktioneer.toml
+cargo run -p mocktioneer-cli -- provision --adapter fastly --local
 cargo run -p mocktioneer-cli -- config push --adapter fastly --local
 ```
+
+Both commands write `[local_server.config_stores]` into the tracked
+`crates/mocktioneer-adapter-fastly/fastly.toml`; don't commit that local state.
 
 :::
 

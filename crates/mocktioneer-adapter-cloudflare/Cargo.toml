@@ -19,18 +19,15 @@ path = "src/lib.rs"
 default = ["cloudflare"]
 cloudflare = ["edgezero-adapter-cloudflare/cloudflare"]
 
-[dependencies]
-edgezero-adapter-cloudflare = { workspace = true }
-edgezero-core = { workspace = true }
-mocktioneer-core = { workspace = true }
-
+# Host builds compile only a stub, so every dependency is wasm-only.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+mocktioneer-core = { workspace = true }
 edgezero-adapter-cloudflare = { workspace = true, features = ["cloudflare"] }
 edgezero-core = { workspace = true }
 worker = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-wasm-bindgen-test = "=0.3.78"
+wasm-bindgen-test = "=0.3.80"
 # Contract tests seed the typed-config blob in-process (no miniflare/KV fixture).
 async-trait = { workspace = true }
 base64 = { workspace = true }

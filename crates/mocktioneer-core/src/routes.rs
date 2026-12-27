@@ -549,8 +549,8 @@ pub async fn handle_click(
         width,
     } = params;
     let crid_str = crid.unwrap_or_default();
-    let width_str = width.map(|val| val.to_string()).unwrap_or_default();
-    let height_str = height.map(|val| val.to_string()).unwrap_or_default();
+    let width_str = width.map_or_default(|val| val.to_string());
+    let height_str = height.map_or_default(|val| val.to_string());
     let mut extra_pairs: Vec<_> = extra.into_iter().collect();
     extra_pairs.sort_by(|left, right| left.0.cmp(&right.0));
     let extra_json: Vec<_> = extra_pairs

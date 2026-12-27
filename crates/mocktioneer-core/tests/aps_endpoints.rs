@@ -161,10 +161,10 @@ mod tests {
         assert!(slot.amznactt.is_some());
 
         let impression_id = slot.amzniid.as_ref().unwrap();
-        assert!(!impression_id.is_empty());
+        assert_ne!(impression_id, "");
 
         let encoded_price = slot.amznbid.as_ref().unwrap();
-        assert!(!encoded_price.is_empty());
+        assert_ne!(encoded_price, "");
 
         assert_eq!(slot.amznsz.as_ref().unwrap(), "728x90");
 

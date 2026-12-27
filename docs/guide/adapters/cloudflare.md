@@ -13,7 +13,8 @@ The Cloudflare adapter runs Mocktioneer on Cloudflare Workers, providing global 
 
 ## Prerequisites
 
-1. **Wrangler CLI**
+1. **Wrangler CLI** 4.159 or newer (the minimum EdgeZero v1.1.0 supports for
+   `worker` 0.9)
 
    ```bash
    npm install -g wrangler
@@ -26,10 +27,11 @@ The Cloudflare adapter runs Mocktioneer on Cloudflare Workers, providing global 
    rustup target add wasm32-unknown-unknown
    ```
 
-3. **worker-build** (used by the default `wrangler.toml` build command)
+3. **worker-build** 0.9 (used by the default `wrangler.toml` build command; it
+   must match the `worker` 0.9 crate)
 
    ```bash
-   cargo install worker-build
+   cargo install worker-build --version 0.9.0 --locked
    ```
 
 4. **Cloudflare account** with Workers enabled
@@ -64,19 +66,22 @@ config blob is pushed into that namespace. The KV namespace must be bound in
 - **Remote/deploy:** `mocktioneer-cli provision --adapter cloudflare` creates the
   namespace and writes the binding into `wrangler.toml`, then
   `config push --adapter cloudflare`.
-- **Local (`wrangler dev`):** `provision` is remote-only (it calls the Cloudflare
-  API). For a local-only KV, add the binding to `wrangler.toml` manually with a
-  placeholder id, then push to local state:
+- **Local (`wrangler dev`):** `provision --local` writes the binding into
+  `wrangler.toml` with a placeholder id (and creates the gitignored `.dev.vars`)
+  without calling the Cloudflare API. Then push to local state:
+
+  ```bash
+  cp mocktioneer.toml.example mocktioneer.toml
+  cargo run -p mocktioneer-cli -- provision --adapter cloudflare --local
+  cargo run -p mocktioneer-cli -- config push --adapter cloudflare --local
+  ```
+
+  The binding it writes is local state; don't commit it:
 
   ```toml
   [[kv_namespaces]]
   binding = "mocktioneer_config"
-  id = "local-dev-placeholder"
-  ```
-
-  ```bash
-  cp mocktioneer.toml.example mocktioneer.toml
-  cargo run -p mocktioneer-cli -- config push --adapter cloudflare --local
+  id = "<placeholder-namespace-id-mocktioneer_config>"
   ```
 
 Static/pixel/sizes endpoints work without any of this.

@@ -261,8 +261,10 @@ cargo run -p mocktioneer-cli -- config push --adapter spin --local --yes
 cargo run -p mocktioneer-cli -- serve --adapter spin
 ```
 
-Keep `--local` for local seeding; the configured `spin deploy` command makes a
-push without it select Fermyon Cloud.
+Keep `--local` for local seeding. A push reaches Fermyon Cloud only when
+`[adapters.spin.adapter]` sets `cloud = true`; Mocktioneer's `edgezero.toml`
+doesn't, so every Spin `config push` writes the local SQLite store. Add
+`cloud = true` to push to Fermyon Cloud.
 
 ::: tip Requires Spin 4.1 or newer
 `spin-sdk 8` uses WASIp3 interfaces (the lock resolves `wasip3` 0.10.0 with

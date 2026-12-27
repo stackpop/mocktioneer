@@ -1218,3 +1218,20 @@ The user approved fixing all four review findings (spec R20).
 3. Verify: comparator tests; live Axum captures of `main` twice and of the
    candidate, with candidate and repeat comparisons and the reported mutations
    replayed; the full suite at the final commit.
+
+## R21: EdgeZero `v1.1.0` and Rust 1.100.1 (2026-12-27)
+
+The user approved moving PR 131 to EdgeZero `v1.1.0` and Rust 1.100.1 (spec R21).
+
+1. Pins: EdgeZero `v1.1.0`, `worker` `=0.9.0`, `wasm-bindgen-test` `=0.3.80`,
+   targeted lock update.
+2. Code: the #496 test message, the Clippy 1.100 call-site fixes and the
+   workspace `rest_pattern_accessible_field` allow; adapter dependencies move to
+   the `wasm32` table.
+3. Toolchain: `.tool-versions`, Dockerfile default and comments, `CLAUDE.md`,
+   README and getting-started move to Rust 1.100.1.
+4. Docs and ignores: Fastly local provision step, Spin `cloud = true`,
+   Cloudflare tool versions and local provision, `--tag v1.1.0`, provisioning
+   sidecars in `.gitignore`.
+5. Verify: the full suite on 1.100.1, live `main` → candidate wire captures with
+   repeats, a local Cloudflare `wrangler dev` smoke run, and CI.
